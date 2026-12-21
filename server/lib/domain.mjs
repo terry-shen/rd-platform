@@ -2922,7 +2922,10 @@ ${pb.produceLevel
                 + `${req.acceptance ? `\n该需求的验收标准：${req.acceptance}` : ''}`)
             : `请按本环节职责完成 ${item.code}（${item.title}）的分析与设计。`
               + `${req.acceptance ? `\n该需求的验收标准：${req.acceptance}` : ''}`
-              + '\n要求：给出可直接落成文档的结构，并列出下一层的分解要点。';
+              + '\n要求：给出可直接落成文档的结构，并列出下一层的分解要点。'
+              + (req.level === 'SR'
+                ? '\n写大型 Markdown 时必须分块：先写标题与章节骨架，再按小节/表格分批小步 write/edit；单次内容控制在约 2000–4000 字符，不要一次写整份文档或整章；完成后运行技能校验脚本直到 0 ERROR。'
+                : '');
         // 批量大工程不受项目/全局超时限制：忽略项目覆盖，避免 30 分钟被砍
         const turn = await runTaskTurnInner(task.id, {
           content: prompt, by: job.actor ?? 'system', skills, actor: systemUser,
