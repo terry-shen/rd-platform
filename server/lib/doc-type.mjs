@@ -3,7 +3,7 @@
  *
  * 新模型一条需求按层级沉淀一份文档，可多版本迭代：
  *   RR → 需求分析    IR → 系统设计    SR → 功能设计
- *   AR 功能设计 → AR 功能设计说明书（指导代码实现）
+ *   AR 功能设计 → AR 软件实现设计文档（指导代码实现）
  *   AR 编码实现 → 代码变更说明（平台按代码差异生成）
  * 旧 CR/OR 文档类型保留只读兼容。
  */
@@ -12,7 +12,7 @@ export const DOC_TYPE_BY_LEVEL = {
   RR: { docType: 'requirement-analysis', label: '客户需求分析', keep: '客户一句话诉求、业务背景与问题、角色与场景、业务目标与价值、范围与边界、约束与假设、风险与待确认、成功判据' },
   IR: { docType: 'system-design', label: '系统设计', keep: '系统边界、模块划分、数据流、接口概览、技术选型' },
   SR: { docType: 'functional-design', label: '功能设计', keep: '功能模块、职责、输入输出、依赖、异常处理' },
-  AR: { docType: 'ar-design', label: 'AR 功能设计', keep: '需求背景与目标、实现方案、影响范围与文件、接口/数据/流程、实施步骤、测试与自验证计划、风险与待确认' },
+  AR: { docType: 'ar-design', label: 'AR 软件实现设计', keep: '需求背景与目标、实现方案、影响范围与文件、接口/数据/流程、实施步骤、测试与自验证计划、风险与待确认' },
   // 旧模型只读兼容
   CR: { docType: 'requirement-analysis', label: '需求分析', keep: '问题、角色、场景、边界、成功判据' },
   OR: { docType: 'system-design', label: '系统设计', keep: '系统边界、模块划分、数据流、接口概览、技术选型' },
@@ -124,9 +124,9 @@ export function buildDocPrompt({ level, requirement, discussion, previousDoc, ta
     ? '- 这是客户需求分析：围绕客户的一句话原始需求做多维度分析，形成唯一一份客户需求分析文档，供 IR 环节作为输入；不要输出 IR/SR/AR 清单\n'
     : '';
   const arExtra = level === 'AR'
-    ? '- 这是 AR 功能设计说明书：必须先写清能直接指导代码实现的方案、影响文件、接口/数据、实施步骤与测试/自验证计划；本阶段只写设计文档，不改代码、不假装已经完成代码实现\n'
+    ? '- 这是 AR 软件实现设计文档：必须先写清能直接指导代码实现的方案、影响文件、接口/数据、实施步骤与测试/自验证计划；本阶段只写设计文档，不改代码、不假装已经完成代码实现\n'
     : '';
-  const docName = level === 'AR' ? 'AR 功能设计说明书' : `${meta.label}文档`;
+  const docName = level === 'AR' ? 'AR 软件实现设计文档' : `${meta.label}文档`;
   return `你是资深${role}。根据下面的讨论记录，写一份**${docName}**。
 
 文档要求：

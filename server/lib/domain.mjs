@@ -279,7 +279,7 @@ export function createDomain({
     AR: 'functional_design',
   };
 
-  /** AR 功能设计任务审核通过，才允许进入编码阶段 */
+  /** AR 软件实现设计任务审核通过，才允许进入编码阶段 */
   function arDesignApproved(requirementId) {
     return store.listTasks().some((t) =>
       t.requirementId === requirementId && t.kind === 'ar-design'
@@ -607,6 +607,22 @@ export function createDomain({
     if (agentId) return all.find((a) => a.id === agentId) ?? null;
     return all.find((a) => a.projectId === projectId) ?? all[0] ?? null;
   }
+
+  /**
+   * AR 软件实现设计审核通过后自动启动编码作业：优先用代码开发类智能体，
+   * 没有再回退到原设计任务使用的智能体。不要沿用设计批次的技能（如 sr-functional-design），
+   * 编码阶段由 AR_CODE playbook 约束“只写代码和测试用例代码”。
+   */
+  function pickArCodeAgent(task, projectId) {
+    const agents = store.listAgents().filter((a) => a.enabled && !a.deletedAt);
+    const isCodeAgent = (a) => /代码|代码开发|代码实现|研发/i.test(`${a.name ?? ''} ${a.systemPrompt ?? ''}`);
+    const candidates = agents.filter(isCodeAgent);
+    return candidates.find((a) => a.projectId === projectId)
+      ?? candidates.find((a) => a.id === task.agentId)
+      ?? candidates[0]
+      ?? agents.find((a) => a.id === task.agentId)
+      ?? pickAgent(projectId);
+  }
   /* ---------------- 知识生成：.md → 智能体抽取 → 预览 → 导入 ---------------- */
 
   /* ---------------- 分级产出：IR→SR、SR→AR、AR→代码 ---------------- */
@@ -646,22 +662,22 @@ export function createDomain({
       examples: '「音频采集模块（录音、缓冲、异常处理、读缓冲约束）」；不是「写一个语音转文字的调用函数」',
     },
     AR: {
-      activity: 'AR 功能设计',
+      activity: 'AR 软件实现设计',
       produceLevel: null,
       outputKind: 'design-doc',
-      goal: '为这条分配需求（AR，功能模块）形成能直接指导编码的 AR 功能设计说明书',
-      forbid: '不要修改代码；不要输出任何需求条目（RR/IR/SR/AR）；本阶段只写 AR 功能设计说明书，代码实现由后续编码阶段完成',
-      criteria: 'AR 功能设计说明书必须写清需求背景与目标、实现方案、影响范围与改动文件、接口/数据/流程、实施步骤、测试与自验证计划；必须能直接指导后续编码',
-      examples: '只在任务工作目录写 AR 功能设计说明书 Markdown（如 AR-001_功能设计说明书.md）；不要改代码',
+      goal: '为这条分配需求（AR，功能模块）形成能直接指导编码的 AR 软件实现设计文档',
+      forbid: '不要修改代码；不要输出任何需求条目（RR/IR/SR/AR）；本阶段只写 AR 软件实现设计文档，代码实现由后续编码阶段完成',
+      criteria: 'AR 软件实现设计文档必须写清需求背景与目标、实现方案、影响范围与改动文件、接口/数据/流程、实施步骤、测试与自验证计划；必须能直接指导后续编码',
+      examples: '只在任务工作目录写 AR 软件实现设计文档 Markdown（如 AR-001_软件实现设计.md）；不要改代码',
     },
     AR_CODE: {
       activity: 'AR 编码实现',
       produceLevel: null,
       outputKind: 'code',
-      goal: '严格按已审核通过的 AR 功能设计说明书生成业务代码和测试用例代码',
-      forbid: '不要生成或修改功能设计说明书；不要输出任何需求条目（RR/IR/SR/AR）；只写代码和测试用例代码；代码变更说明由平台根据代码差异生成',
+      goal: '严格按已审核通过的 AR 软件实现设计文档生成业务代码和测试用例代码',
+      forbid: '不要生成或修改软件实现设计文档；不要输出任何需求条目（RR/IR/SR/AR）；只写代码和测试用例代码；代码变更说明由平台根据代码差异生成',
       criteria: '业务代码与测试用例必须按功能设计落地，能够运行并通过自验证；平台能看出改动文件并完成验证',
-      examples: '按 AR-001_功能设计说明书实现业务代码、补测试用例代码并自验证；不要重写设计文档',
+      examples: '按 AR-001_软件实现设计.md 实现业务代码、补测试用例代码并自验证；不要重写设计文档',
     },
   };
 
@@ -744,7 +760,7 @@ export function createDomain({
     const d = expected ? (docs.find((x) => x.docType === expected) ?? null) : (docs[0] ?? null);
     return {
       ...data,
-      // AR 功能设计任务返回设计说明书；编码任务返回代码变更说明
+      // AR 软件实现设计任务返回设计文档；编码任务返回代码变更说明
       doc: d ? { version: d.version, docType: d.docType, summary: d.summary, bytes: d.content.length } : null,
     };
   }
@@ -781,7 +797,7 @@ export function createDomain({
     } else {
       lines.push(diff?.note ?? '没有可展示的行级差异。');
     }
-    lines.push('', '## 自验证', '', '编码任务需按功能设计说明书完成自验证；平台验证结果与执行记录见任务验证/运行日志。');
+    lines.push('', '## 自验证', '', '编码任务需按 AR 软件实现设计文档完成自验证；平台验证结果与执行记录见任务验证/运行日志。');
     lines.push('', '## 风险与待确认', '', '（由平台按代码变更自动汇总；如有未完成项请在任务中补充）');
     return `${lines.join('\n')}\n`;
   }
@@ -1841,9 +1857,9 @@ export function createDomain({
 ${pb.produceLevel
   ? `本轮唯一允许产出的层级：${pb.produceLevel}（只产这一层，不要往下多走一层）`
   : pb.outputKind === 'design-doc'
-    ? '本轮产出只有 AR 功能设计说明书，不修改代码、不产出任何需求条目'
+    ? '本轮产出只有 AR 软件实现设计文档，不修改代码、不产出任何需求条目'
     : pb.outputKind === 'design-code'
-      ? '本轮产出是 AR 功能设计说明书 + 代码实现，不产出任何需求条目'
+      ? '本轮产出是 AR 软件实现设计文档 + 代码实现，不产出任何需求条目'
       : pb.outputKind === 'doc'
         ? '本轮产出只有一份客户需求分析文档，不产出任何需求条目/清单'
         : '本轮产出是业务代码和测试用例代码，不生成设计文档、不产出任何需求条目'}
@@ -1993,7 +2009,7 @@ ${pb.produceLevel
         executorId,
         prompt: buildConversationPrompt(
           task, agent, history, text, pickedSkills,
-          // 编码阶段以已审核的 AR 功能设计说明书为上下文，避免被后续代码变更说明覆盖
+            // 编码阶段以已审核的 AR 软件实现设计文档为上下文，避免被后续代码变更说明覆盖
           task.requirementId
             ? ((task.kind === 'ar-code' || task.kind === 'ar-design')
               ? (latestRequirementDocs(task.requirementId).find((d) => d.docType === 'ar-design') ?? null)
@@ -2187,7 +2203,7 @@ ${pb.produceLevel
     if (task.requirementId) {
       const req = store.listRequirements().find((r) => r.id === task.requirementId);
       if (req?.level === 'AR' && task.kind === 'ar-code' && !arDesignApproved(req.id)) {
-        throw new DomainError('AR 功能设计尚未审核通过，不能提交编码作业', 400);
+        throw new DomainError('AR 软件实现设计尚未审核通过，不能提交编码作业', 400);
       }
       const docMeta = req ? docMetaForTask(task, req.level) : null;
       const hasDoc = req && task.kind === 'ar-design'
@@ -2206,7 +2222,7 @@ ${pb.produceLevel
 
     const reviewerLabel = members.find((m) => m.userName === reviewerName)?.userName ?? reviewerName;
     const arReviewLabel = parent?.level === 'AR'
-      ? (task.kind === 'ar-design' ? '功能设计审核' : task.kind === 'ar-code' ? '编码审核' : 'AR 实现审核')
+      ? (task.kind === 'ar-design' ? 'AR 软件实现设计审核' : task.kind === 'ar-code' ? '编码审核' : 'AR 实现审核')
       : null;
     const reviewLabel = parent?.level === 'RR' ? '客户需求分析审核' : (arReviewLabel ?? '设计审核');
     const updated = store.putTask({
@@ -2418,7 +2434,7 @@ ${pb.produceLevel
     if (parent.level === 'AR') {
       if (task.kind === 'ar-design') {
         if (!hasRequirementDocType(parent.id, 'ar-design')) {
-          throw new DomainError('AR 功能设计说明书还不存在，不能审核通过', 400);
+          throw new DomainError('AR 软件实现设计文档还不存在，不能审核通过', 400);
         }
         const done = store.putTask({
           ...task, state: 'done', reviewState: 'approved', reviewedAt: now,
@@ -2426,17 +2442,63 @@ ${pb.produceLevel
         });
         store.addMessage({
           taskId, role: 'system', author: by ?? 'system',
-          content: `功能设计审核通过（${by ?? '审核人'}）：AR 进入编码实现阶段`,
+          content: `AR 软件实现设计审核通过（${by ?? '审核人'}）：AR 进入编码实现阶段`,
         });
         store.addComment({
           requirementId: task.requirementId, author: by ?? 'system', role: 'system',
-          body: `AR 功能设计审核通过：${task.title}；进入编码实现阶段`,
+          body: `AR 软件实现设计审核通过：${task.title}；进入编码实现阶段`,
         });
-        return { task: done, created: [], design: true };
+        // 审核通过 = AR 状态进入 coding：如果还没有活跃的编码任务，自动发起编码批次。
+        // 编码批次的 ar-code 任务由 runBatchJob 按 AR 状态创建/复用，不会在功能设计状态提前跑代码。
+        let codeJob = null;
+        let codeJobError = null;
+        try {
+          const activeCode = store.listTasks(task.projectId).some((t) =>
+            t.requirementId === parent.id && t.kind === 'ar-code'
+            && ['draft', 'running', 'review'].includes(t.state));
+          if (!activeCode && user) {
+            const codeAgent = pickArCodeAgent(task, task.projectId);
+            if (!codeAgent) throw new DomainError('没有可用的代码开发智能体，无法自动启动编码作业', 400);
+            const started = startBatchJob({
+              user,
+              projectId: task.projectId,
+              requirementIds: [parent.id],
+              agentId: codeAgent.id,
+              // 不沿用设计批次的技能，避免 sr-functional-design 把编码任务带偏
+              skills: [],
+            });
+            codeJob = started;
+            store.addMessage({
+              taskId, role: 'system', author: 'system',
+              content: `已自动启动编码作业：${started.jobId}（智能体：${started.agentName}）`,
+            });
+            store.addComment({
+              requirementId: task.requirementId, author: by ?? 'system', role: 'system',
+              body: `AR 软件实现设计审核通过后自动启动编码作业：${started.jobId}；智能体 ${started.agentName}`,
+            });
+          }
+        } catch (e) {
+          // 自动启动失败不回滚软件实现设计审核，但必须留下可见提示，供人工重新发起编码作业。
+          codeJobError = String(e.message ?? e).slice(0, 300);
+          store.addMessage({
+            taskId, role: 'system', author: 'system',
+            content: `自动启动编码作业失败：${codeJobError}`,
+          });
+          store.addComment({
+            requirementId: task.requirementId, author: by ?? 'system', role: 'system',
+            body: `AR 软件实现设计审核通过，但自动启动编码作业失败：${codeJobError}`,
+          });
+        }
+        return {
+          task: done, created: [], design: true,
+          codeJobId: codeJob?.jobId ?? null,
+          codeJobAgent: codeJob?.agentName ?? null,
+          codeJobError,
+        };
       }
       if (task.kind === 'ar-code') {
         if (!arDesignApproved(parent.id)) {
-          throw new DomainError('AR 功能设计尚未审核通过，不能审核编码作业', 400);
+          throw new DomainError('AR 软件实现设计尚未审核通过，不能审核编码作业', 400);
         }
         if (!hasRequirementDocType(parent.id, 'code-change')) {
           await ensureCodeChangeDoc(task, { by });
@@ -2445,7 +2507,7 @@ ${pb.produceLevel
           throw new DomainError('代码变更说明还不存在，不能审核通过', 400);
         }
       } else if (!hasRequirementDoc(parent.id)) {
-        throw new DomainError('AR 功能设计说明书还不存在，不能审核通过', 400);
+        throw new DomainError('AR 软件实现设计文档还不存在，不能审核通过', 400);
       }
       const impl = await archiveArImplementation({ task, parent, by, note });
       const done = store.putTask({ ...task, state: 'done', reviewState: 'approved', reviewedAt: now, reviewNote: String(note ?? '').trim() || null });
@@ -2912,12 +2974,12 @@ ${pb.produceLevel
             + '要求：每条 IR 必须带详细说明（来自客户需求分析文档正文），不要输出 SR/AR。'
           : req.level === 'AR'
             ? (arKind === 'ar-design'
-              ? `请按 AR 功能设计职责完成 ${item.code}（${item.title}）。\n`
-                + '只写一份能直接指导后续编码的 AR 功能设计说明书；本阶段不要修改代码。\n'
+              ? `请按 AR 软件实现设计职责完成 ${item.code}（${item.title}）。\n`
+                + '只写一份能直接指导后续编码的 AR 软件实现设计文档；本阶段不要修改代码。\n'
                 + '要求：不输出任何需求条目清单。'
                 + `${req.acceptance ? `\n该需求的验收标准：${req.acceptance}` : ''}`
               : `请按 AR 编码实现职责完成 ${item.code}（${item.title}）。\n`
-                + '严格按已审核通过的 AR 功能设计说明书生成业务代码和测试用例代码，并完成自验证。\n'
+                + '严格按已审核通过的 AR 软件实现设计文档生成业务代码和测试用例代码，并完成自验证。\n'
                 + '要求：不生成设计文档，不输出任何需求条目清单。'
                 + `${req.acceptance ? `\n该需求的验收标准：${req.acceptance}` : ''}`)
             : `请按本环节职责完成 ${item.code}（${item.title}）的分析与设计。`
@@ -3940,7 +4002,7 @@ ${pb.produceLevel
     if (req?.level === 'AR') {
       if (!taskKind) taskKind = arDesignApproved(req.id) ? 'ar-code' : 'ar-design';
       if (taskKind === 'ar-code' && !arDesignApproved(req.id)) {
-        throw new DomainError('AR 功能设计尚未审核通过，不能创建编码任务', 400);
+        throw new DomainError('AR 软件实现设计尚未审核通过，不能创建编码任务', 400);
       }
     } else if (taskKind) {
       throw new DomainError('只有 AR 需求可以创建 ar-design / ar-code 任务', 400);

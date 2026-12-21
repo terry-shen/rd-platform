@@ -20,14 +20,14 @@ function makeChain(domain) {
 test('AR 文档元信息与提示词：先写可指导实现的设计文档', () => {
   const meta = docMetaForLevel('AR');
   assert.equal(meta.docType, 'ar-design');
-  assert.equal(meta.label, 'AR 功能设计');
+  assert.equal(meta.label, 'AR 软件实现设计');
   const prompt = buildDocPrompt({
     level: 'AR',
     requirement: { id: `${P}~AR-001`, title: '功能模块' },
     discussion: '先设计再实现。',
-    taskTitle: 'AR 功能设计',
+    taskTitle: 'AR 软件实现设计',
   });
-  assert.match(prompt, /AR 功能设计说明书/);
+  assert.match(prompt, /AR 软件实现设计文档/);
   assert.match(prompt, /实现方案/);
   assert.match(prompt, /测试与自验证计划/);
   assert.match(prompt, /先写清能直接指导代码实现/);
@@ -36,7 +36,7 @@ test('AR 文档元信息与提示词：先写可指导实现的设计文档', ()
   const domain = createDomain({});
   const pb = domain.outputPlanFor('AR', 'ar-design').playbook;
   assert.equal(pb.outputKind, 'design-doc');
-  assert.match(pb.goal, /AR 功能设计说明书/);
+  assert.match(pb.goal, /AR 软件实现设计文档/);
   assert.match(pb.criteria, /自验证/);
   assert.match(pb.forbid, /不要修改代码/);
   domain.close?.();
@@ -50,7 +50,7 @@ test('AR 设计文档作为工作区 Markdown 自动记录为需求文档', asyn
     domain.addProjectMember(P, { userName: 'pm', role: 'pm' });
     const { ar } = makeChain(domain);
     const task = domain.createTask({
-      projectId: P, requirementId: ar.id, title: 'AR 功能设计',
+      projectId: P, requirementId: ar.id, title: 'AR 软件实现设计',
       executorId: 'opencode', createdBy: 'pm', workdir: root, actor: PM,
     });
     fs.writeFileSync(path.join(root, 'AR-001_设计文档.md'), `# AR-001 设计文档
@@ -106,7 +106,7 @@ test('AR 没有设计文档时不能直接审核通过', async () => {
     });
     await assert.rejects(
       () => domain.reviewTask(task.id, { decision: 'approve', user: PM }),
-      /AR 功能设计说明书还不存在/,
+      /AR 软件实现设计文档还不存在/,
     );
   } finally {
     domain.close?.();

@@ -2259,21 +2259,21 @@ async function openSubmitReview(taskId) {
   const allowedLevels = OUTPUT_LEVELS_BY_REQ[reqLevel] ?? null;
   const levelOptions = (OUT_LEVELS.filter(([v]) => !allowedLevels || allowedLevels.includes(v)));
 
-  // AR 功能设计任务：只审功能设计说明书，不涉及代码
+  // AR 软件实现设计任务：只审设计文档，不涉及代码
   if (reqLevel === 'AR' && detail.task?.kind === 'ar-design') {
     const docData = await api(`/api/requirements/${encodeURIComponent(detail.task.requirementId)}/docs`).catch(() => ({ docs: [] }));
     const designDoc = (docData.docs ?? []).find((d) => d.docType === 'ar-design') ?? null;
     const hasDoc = Boolean(designDoc);
     const docLine = hasDoc
       ? `已生成 v${designDoc.version}（${esc(designDoc.docType)}，${designDoc.content.length} 字符）${designDoc.summary ? ` · ${esc(designDoc.summary)}` : ''}`
-      : '<span style="color:var(--amber)">还没有 AR 功能设计说明书 —— 提交前必须先有一份</span>';
-    openModal(`提交功能设计审核 · ${detail.task.requirementId?.split('~').pop() ?? ''}`, `
-      <p class="hint">本阶段审核的是 <b>AR 功能设计说明书</b>，不涉及代码实现。审核通过后 AR 进入编码实现阶段。</p>
-      <p class="hint">AR 功能设计说明书：${docLine}</p>
+      : '<span style="color:var(--amber)">还没有 AR 软件实现设计文档 —— 提交前必须先有一份</span>';
+    openModal(`提交 AR 软件实现设计审核 · ${detail.task.requirementId?.split('~').pop() ?? ''}`, `
+      <p class="hint">本阶段审核的是 <b>AR 软件实现设计文档</b>，不涉及代码实现。审核通过后 AR 进入编码实现阶段。</p>
+      <p class="hint">AR 软件实现设计文档：${docLine}</p>
       <label class="field"><span>审核人（可以是自己）</span><select id="rv-reviewer">${memOptions}</select></label>
       <div class="modal-actions">
         <button type="button" class="btn-sm" data-close>取消</button>
-        <button type="button" class="btn-primary" id="rv-code-submit"${hasDoc ? '' : ' disabled title="先完成 AR 功能设计说明书"'}>提交功能设计审核</button>
+        <button type="button" class="btn-primary" id="rv-code-submit"${hasDoc ? '' : ' disabled title="先完成 AR 软件实现设计文档"'}>提交 AR 软件实现设计审核</button>
       </div>`, async () => {}, { wide: true });
 
     document.getElementById('rv-code-submit')?.addEventListener('click', async () => {
@@ -2282,7 +2282,7 @@ async function openSubmitReview(taskId) {
           method: 'POST',
           body: { reviewer: document.getElementById('rv-reviewer').value, outputs: [] },
         });
-        toast('已提交功能设计审核');
+        toast('已提交 AR 软件实现设计审核');
         document.getElementById('modal').close();
         route();
       } catch (e) { toast(e.message, true); }
@@ -2448,7 +2448,7 @@ async function openReviewTask(taskId) {
     const fileRows = (cc?.details ?? []).map((d) => `<tr><td class="mono small">${esc(d.relPath)}</td><td>${d.status === 'added' ? '新增' : d.status === 'deleted' ? '删除' : '修改'}</td><td class="num">${d.additions ?? '—'}</td><td class="num">${d.deletions ?? '—'}</td></tr>`).join('');
     openModal(`审核：${task.title}`, `
       <div class="gate-row">
-        <span class="badge blue">${isDesign ? '功能设计审核' : '编码审核'}</span>
+        <span class="badge blue">${isDesign ? 'AR 软件实现设计审核' : '编码审核'}</span>
         <span class="muted">提交人 ${esc(task.createdBy ?? '—')} · 审核人 ${esc(task.reviewer ?? '（未指定，项目经理可代审）')}</span>
       </div>
       ${cc?.ok
@@ -2458,21 +2458,25 @@ async function openReviewTask(taskId) {
             <span class="badge" style="color:var(--red)">-${cc.summary.deletions}</span></div>
           ${fileRows ? `<table class="table compact"><thead><tr><th>文件路径</th><th>类型</th><th>+</th><th>−</th></tr></thead><tbody>${fileRows}</tbody></table>` : '<div class="empty small">没有检测到代码改动</div>'}`
         : ''}
-      <h4 class="detail-h">${isDesign ? 'AR 功能设计说明书' : isCodeTask ? '代码变更说明' : 'AR 设计文档'}</h4>
+      <h4 class="detail-h">${isDesign ? 'AR 软件实现设计文档' : isCodeTask ? '代码变更说明' : 'AR 设计文档'}</h4>
       <pre class="doc-content">${esc(doc?.content ?? '（还没有对应文档）')}</pre>
       <label class="field"><span>审核意见（打回必填）</span><textarea id="rv-note" rows="3" placeholder="通过可不填；打回请说明要改什么"></textarea></label>
       <div class="modal-actions">
         <button type="button" class="btn-sm" data-close>取消</button>
         <button type="button" class="btn-sm danger" id="rv-reject">打回</button>
-        <button type="button" class="btn-primary" id="rv-approve">${isDesign ? '通过功能设计审核' : '通过编码审核'}</button>
+        <button type="button" class="btn-primary" id="rv-approve">${isDesign ? '通过 AR 软件实现设计审核' : '通过编码审核'}</button>
       </div>`, async () => {}, { wide: true });
     const act = async (decision) => {
       try {
-        await api(`/api/tasks/${encodeURIComponent(taskId)}/review`, {
+        const res = await api(`/api/tasks/${encodeURIComponent(taskId)}/review`, {
           method: 'POST',
           body: { decision, note: document.getElementById('rv-note')?.value?.trim() || null },
         });
-        toast(decision === 'approve' ? (isDesign ? '功能设计审核通过，AR 进入编码阶段' : '编码审核通过') : '已打回');
+        toast(decision === 'approve'
+          ? (isDesign
+            ? (res.codeJobId ? 'AR 软件实现设计审核通过，已自动启动编码作业' : 'AR 软件实现设计审核通过，AR 进入编码阶段')
+            : '编码审核通过')
+          : '已打回');
         document.getElementById('modal').close();
         route();
       } catch (e) { toast(e.message, true); }
@@ -2729,8 +2733,8 @@ async function openAssignRequirement(reqId, title, level) {
     IR: '系统设计 → 产出 <b>SR</b>（系统需求）',
     SR: '功能设计 → 产出 <b>AR</b>（分配需求：可独立测试验收的功能模块）',
     AR: taskKind === 'ar-code'
-      ? 'AR 编码实现 → 按已审核的 <b>AR 功能设计说明书</b>生成代码和测试用例代码；不产出需求'
-      : 'AR 功能设计 → 只生成 <b>AR 功能设计说明书</b>，不修改代码；不产出需求',
+      ? 'AR 编码实现 → 按已审核的 <b>AR 软件实现设计文档</b>生成代码和测试用例代码；不产出需求'
+      : 'AR 软件实现设计 → 只生成 <b>AR 软件实现设计文档</b>，不修改代码；不产出需求',
   };
   const plan = { text: STAGE_TEXT[req?.level] ?? '未知层级', next: null };
 
@@ -3194,8 +3198,8 @@ async function renderConversation() {
     SR: ['功能设计', '只产出 AR（分配需求：可独立测试验收的功能模块）', 'blue'],
   };
   const AR_STAGE_META = {
-    'ar-design': ['AR 功能设计', '只生成 AR 功能设计说明书，不修改代码', 'blue'],
-    'ar-code': ['AR 编码实现', '按已审核的 AR 功能设计说明书生成代码和测试用例代码', 'green'],
+    'ar-design': ['AR 软件实现设计', '只生成 AR 软件实现设计文档，不修改代码', 'blue'],
+    'ar-code': ['AR 编码实现', '按已审核的 AR 软件实现设计文档生成代码和测试用例代码', 'green'],
   };
   let stageLevel = null;
   if (task.requirementId) {
@@ -3207,7 +3211,7 @@ async function renderConversation() {
   const docTabLabel = stageLevel === 'RR'
     ? '客户需求分析文档'
     : stageLevel === 'AR'
-      ? (task.kind === 'ar-code' ? '代码变更' : task.kind === 'ar-design' ? 'AR 功能设计说明书' : 'AR 设计文档')
+    ? (task.kind === 'ar-code' ? '代码变更' : task.kind === 'ar-design' ? 'AR 软件实现设计文档' : 'AR 设计文档')
       : '本层文档';
   const sm = stageLevel === 'AR'
     ? (AR_STAGE_META[task.kind] ?? ['AR 设计与编码实现', '先写 AR 设计文档，再按文档实现代码并自验证', 'green'])
@@ -3501,7 +3505,7 @@ async function afterRenderConversation() {
     if (noListStage) {
     if (hint) hint.textContent = state.convTaskKind === 'ar-code'
       ? 'AR 编码阶段只生成代码和测试用例代码；代码变更说明由平台根据代码差异生成'
-      : 'AR 功能设计阶段只生成 AR 功能设计说明书，不修改代码';
+      : 'AR 功能设计阶段只生成 AR 软件实现设计文档，不修改代码';
       return;
     }
     const lv = state.convStageLevel ?? '';
@@ -3903,7 +3907,7 @@ document.addEventListener('click', async (event) => {
           body: {
             projectId: state.projectId,
             kind: taskKind,
-            title: `${detail?.requirement?.title ?? reqId} · ${taskKind === 'ar-design' ? '功能设计' : taskKind === 'ar-code' ? '编码实现' : '讨论'}`,
+            title: `${detail?.requirement?.title ?? reqId} · ${taskKind === 'ar-design' ? '软件实现设计' : taskKind === 'ar-code' ? '编码实现' : '讨论'}`,
             requirementId: reqId,
             agentId: agent?.id,
             executorId: agent?.executorId ?? 'opencode',

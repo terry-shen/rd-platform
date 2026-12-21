@@ -24,20 +24,20 @@ function statusOf(domain, id) {
   return domain.listRequirements(P).requirements.find((r) => r.id === id)?.workflowStatus;
 }
 
-test('AR 功能设计审核通过后才进入编码，编码任务默认 ar-code', async () => {
+test('AR 软件实现设计审核通过后才进入编码，编码任务默认 ar-code', async () => {
   const { domain, ar } = setup();
   try {
     assert.equal(statusOf(domain, ar.id), 'functional_design');
     assert.throws(
       () => domain.createTask({ projectId: P, requirementId: ar.id, title: '提前编码', kind: 'ar-code', executorId: 'opencode' }),
-      /AR 功能设计尚未审核通过/,
+      /AR 软件实现设计尚未审核通过/,
     );
     const design = domain.createTask({
-      projectId: P, requirementId: ar.id, title: 'AR 功能设计', executorId: 'opencode', actor: PM,
+      projectId: P, requirementId: ar.id, title: 'AR 软件实现设计', executorId: 'opencode', actor: PM,
     });
     assert.equal(design.kind, 'ar-design');
     domain.store.addMessage({ taskId: design.id, role: 'agent', author: '设计智能体', content: '功能设计完成' });
-    domain.saveManualDoc(ar.id, { title: 'AR 功能设计说明书', content: '# AR 功能设计说明书\n\n实现方案与验证计划。'.repeat(20) });
+    domain.saveManualDoc(ar.id, { title: 'AR 软件实现设计文档', content: '# AR 软件实现设计文档\n\n实现方案与验证计划。'.repeat(20) });
     domain.submitTaskReview(design.id, { reviewer: 'pm', outputs: [], by: 'pm', actor: PM });
     const reviewed = await domain.reviewTask(design.id, { decision: 'approve', user: PM });
     assert.equal(reviewed.design, true);
@@ -47,6 +47,37 @@ test('AR 功能设计审核通过后才进入编码，编码任务默认 ar-code
       projectId: P, requirementId: ar.id, title: 'AR 编码实现', executorId: 'opencode', actor: PM,
     });
     assert.equal(code.kind, 'ar-code');
+  } finally {
+    domain.close?.();
+  }
+});
+
+test('AR 软件实现设计审核通过后自动启动编码作业', async () => {
+  const { domain, ar } = setup();
+  try {
+    const designAgent = domain.store.putAgent({
+      id: 'agent-design', projectId: P, name: '设计智能体', executorId: 'dsh',
+      model: null, systemPrompt: '设计', skills: [], enabled: true,
+    });
+    const codeAgent = domain.store.putAgent({
+      id: 'agent-code', projectId: P, name: '代码开发智能体', executorId: 'dsh',
+      model: null, systemPrompt: '实现当前 AR 的代码', skills: [], enabled: true,
+    });
+    const design = domain.createTask({
+      projectId: P, requirementId: ar.id, title: 'AR 软件实现设计',
+      kind: 'ar-design', agentId: designAgent.id, executorId: 'dsh', actor: PM,
+    });
+    domain.store.addMessage({ taskId: design.id, role: 'agent', author: '设计智能体', content: '设计完成' });
+    domain.saveManualDoc(ar.id, { title: 'AR 软件实现设计文档', content: '# 设计\n\n实现方案与验证计划。'.repeat(20) });
+    domain.submitTaskReview(design.id, { reviewer: 'pm', outputs: [], by: 'pm', actor: PM });
+    const reviewed = await domain.reviewTask(design.id, { decision: 'approve', user: PM });
+
+    assert.ok(reviewed.codeJobId, 'AR 软件实现设计审核通过后应自动启动编码作业');
+    assert.equal(statusOf(domain, ar.id), 'coding');
+    await new Promise((r) => setTimeout(r, 80));
+    const codeTask = domain.listTasks(P).find((t) => t.requirementId === ar.id && t.kind === 'ar-code');
+    assert.ok(codeTask, '自动编码作业应创建 ar-code 任务');
+    assert.equal(codeTask.agentId, codeAgent.id, '应优先使用代码开发智能体');
   } finally {
     domain.close?.();
   }
@@ -65,9 +96,9 @@ test('编码任务按代码差异生成代码变更说明', async () => {
     execFileSync('git', ['commit', '-m', 'base'], { cwd: root, stdio: 'ignore' });
     domain.setProjectWorkspace(P, { workspacePath: root });
 
-    domain.saveManualDoc(ar.id, { title: 'AR 功能设计说明书', content: '# 设计\n\n实现方案。'.repeat(20) });
+    domain.saveManualDoc(ar.id, { title: 'AR 软件实现设计文档', content: '# 设计\n\n实现方案。'.repeat(20) });
     const design2 = domain.createTask({
-      projectId: P, requirementId: ar.id, title: 'AR 功能设计', executorId: 'opencode', actor: PM,
+      projectId: P, requirementId: ar.id, title: 'AR 软件实现设计', executorId: 'opencode', actor: PM,
     });
     domain.store.putTask({ ...design2, state: 'done', reviewState: 'approved' });
     const code = domain.createTask({

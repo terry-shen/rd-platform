@@ -90,8 +90,8 @@ async function makeAr(s) {
   await s.call(`/api/tasks/${t2.id}/review`, { method: 'POST', cookie: s.pm, body: { decision: 'approve' } });
   const ar = (await s.call(`/api/requirements?projectId=${P}`, { cookie: s.pm })).body.requirements.find((x) => x.level === 'AR');
   await ensureDoc(s, ar.id);
-  // AR 先完成功能设计审核，后续任务才会进入编码阶段
-  const td = (await s.call('/api/tasks', { method: 'POST', cookie: s.pm, body: { projectId: P, title: 'AR 功能设计', requirementId: ar.id, kind: 'ar-design', executorId: 'dsh' } })).body.task;
+  // AR 先完成软件实现设计审核，后续任务才会进入编码阶段
+  const td = (await s.call('/api/tasks', { method: 'POST', cookie: s.pm, body: { projectId: P, title: 'AR 软件实现设计', requirementId: ar.id, kind: 'ar-design', executorId: 'dsh' } })).body.task;
   s.built.domain.store.addMessage({ taskId: td.id, role: 'agent', author: 'a', content: '功能设计完成' });
   await s.call(`/api/tasks/${td.id}/submit`, { method: 'POST', cookie: s.pm, body: { reviewer: 'pm', outputs: [] } });
   await s.call(`/api/tasks/${td.id}/review`, { method: 'POST', cookie: s.pm, body: { decision: 'approve' } });
