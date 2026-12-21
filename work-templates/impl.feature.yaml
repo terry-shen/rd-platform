@@ -1,0 +1,191 @@
+# 作业模板：编码实现（含红蓝军）
+# 规范见 ./README.md（v1 冻结）
+id: impl.feature
+version: 2
+stage: build
+title: 按 OpenSpec change 实现一个可合入的变更
+owner: sms-platform
+role: developer
+executor: agent
+
+model:
+  route: cloud            # ADR-001：统一走云端模型
+  preferred: deepseek-chat
+  fallback: qwen-max
+
+trigger:
+  event: workitem.created
+
+inputs:
+  required: [change_id, repo, base_branch]
+  optional: [spec_path, design_path, related_issue]
+
+context:
+  repo: terry-shen/senior_middle_school_study
+  base_branch: main
+  paths: [backend/src, frontend/src, openspec]
+  specs: [openspec/specs]
+
+knowledge:                # 设计见 docs/知识工程与Skill工程设计.md
+  required: [standard, code_fact]
+  scope: [repo]
+  max_tokens: 12000
+  cite: true
+
+agent:
+  preset: sms-implementer
+  skills: [sms-repo-conventions@1, sms-test-pyramid@1, clean-code@1]   # 必须固定版本
+  tools: [fs, shell, git, lsp, web]
+  sandbox: workspace-write
+  max_turns: 60
+  budget_tokens: 800000
+  timeout: 2h
+
+pk:                       # 红蓝军，协议见 docs/红蓝军PK协议.md
+  enabled: true
+  blue: {preset: sms-implementer, model: deepseek-chat}
+  red:
+    preset: sms-red-engineer
+    model: qwen-max       # 必须与蓝军不同路由
+    rounds_max: 3
+    budget_tokens: 300000
+  judge: {mode: "agent+human", evidence_required: true}
+  converge: {max_rounds: 3, stop_when: no_new_blocker_2_rounds}
+  binding: advisory       # P1 校准期只记录；P2 对涉权限/学生数据/数据迁移作业改 blocking
+
+quality:                  # 见 docs/质量保障工具矩阵.md
+  tools: [tsc, oxlint, jest, gitleaks, forbidden-paths]
+  report_to: .dsh/reports/{run_id}/
+
+outputs:
+  - {kind: change_request, required: true}
+  - {kind: test_report, required: true}
+  - {kind: change_note, required: true}
+
+gates:
+  # ---- G0/G1：本地 + 提交审核，未通过则禁止 push ----
+  pre_push:
+    - kind: commit_review
+      check: human_approved
+      blocking: true
+      scope: run
+      params: {min_reviewers: 1, timeout_action: escalate_after_30m}
+
+    - kind: secret_scan
+      check: no_secret
+      blocking: true
+      scope: run
+      params: {deny_paths: [".env", "*.pem", "*.p12", "deploy/*.key"]}
+
+    - kind: forbidden_paths
+      check: no_build_artifacts
+      blocking: true
+      scope: run
+      params:
+        patterns:
+          - "**/*.traineddata"
+          - "frontend/dist/**"
+          - "**/*.test.js"
+          - "**/*.test.js.map"
+          - "**/*.test.d.ts"
+          - "*.pptx"
+
+    - kind: typecheck
+      check: pass
+      blocking: true
+      scope: run
+      params: {cmd: "npm run build", cwd: backend, node: "20"}
+
+    - kind: test
+      check: pass
+      blocking: true
+      scope: run
+      params: {cmd: "npx jest --ci --silent", cwd: backend, env: {NODE_ENV: test}}
+
+    - kind: lint
+      check: pass
+      blocking: true
+      scope: run
+      params: {cmd: "npm run lint", cwd: frontend, node: "22"}
+
+    - kind: build
+      check: pass
+      blocking: true
+      scope: run
+      params: {cmd: "npm run build", cwd: frontend, node: "22"}
+
+    - kind: custom
+      check: quality_findings_no_blocker
+      blocking: true
+      scope: run
+      params: {max_severity: critical, tools: [gitleaks, forbidden-paths]}
+
+  # ---- G2：CI 复跑 + 人工评审，作为合并依据 ----
+  post_push:
+    - kind: test
+      check: pass
+      blocking: true
+      scope: merge
+      params: {cmd: "npx jest --ci --silent", cwd: backend, source: ci}
+
+    - kind: build
+      check: pass
+      blocking: true
+      scope: merge
+      params: {cmd: "npm run build", cwd: frontend, source: ci}
+
+    - kind: coverage_delta
+      check: gte
+      blocking: false
+      scope: merge
+      params: {threshold_pct: -0.5}
+
+    - kind: custom
+      check: knowledge_cited
+      blocking: true
+      scope: run
+      params: {require: [KB-]}
+
+    - kind: custom
+      check: pk_converged
+      blocking: false       # P1 advisory；P2 高价值作业改 true
+      scope: merge
+      params: {max_open_blocker: 0, max_open_critical: 0}
+
+    - kind: human_review
+      check: approved
+      blocking: true
+      scope: merge
+      params: {min_approvals: 1, distinct_from_commit_reviewer: true}
+
+    - kind: budget
+      check: within
+      blocking: true
+      scope: run
+      params: {tokens: 800000, wall_clock: 2h, on_exceed: pause_and_ask}
+
+commit_policy:
+  allow_commit: true          # 本地可自由 commit（沙箱内、无网络）
+  push_requires_review: true  # ADR-003：push 前必须人工提交审核
+  trailer: [X-DSH-Run-Id, X-DSH-Template, X-DSH-Model]
+
+sla:
+  first_response: 30m
+  complete: 1d
+
+metrics:
+  - lead_time
+  - mr_first_pass_rate
+  - ai_code_contribution
+  - token_cost
+  - review_hours
+  - gate_block_rate
+  - knowledge_hit_rate
+  - knowledge_adoption_rate
+  - pk_find_rate
+  - pk_valid_find_rate
+  - pk_cost_ratio
+  - defect_escape_rate
+
+handoff:
+  on_pass: [review.mr, test.unit]

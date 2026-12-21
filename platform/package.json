@@ -1,0 +1,14 @@
+{
+  "name": "rdp-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 研发作业平台 · 控制面内核骨架（模板校验 / Run 状态机 / 门禁聚合）",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "validate": "node src/cli.mjs validate ../work-templates",
+    "states": "node src/cli.mjs states",
+    "demo": "node src/cli.mjs demo"
+  }
+}

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI 研发作业平台</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="page-app">
+  <header class="topbar">
+    <a class="brand" href="#/overview"><span class="logo-sm">RDP</span><span class="brand-text">研发作业平台</span></a>
+
+    <div class="topbar-mid">
+      <select id="project-switch" class="project-switch" title="切换项目"></select>
+      <button class="icon-btn" id="btn-new-project" title="新建项目" hidden>＋</button>
+      <button class="icon-btn" id="btn-members" title="项目成员" hidden>👥</button>
+      <button class="icon-btn" id="btn-project-settings" title="项目设置" hidden>⚙</button>
+      <span id="dsh-pill" class="pill" title="DSH 执行引擎连通性">DSH …</span>
+    </div>
+
+    <div class="topbar-right">
+      <button class="icon-btn" id="btn-refresh" title="刷新当前视图">⟳</button>
+      <div class="user-menu">
+        <button class="user-btn" id="user-btn">
+          <span class="avatar" id="user-avatar">—</span>
+          <span class="user-meta">
+            <b id="user-name">…</b>
+            <small id="user-role">…</small>
+          </span>
+        </button>
+        <div class="menu" id="user-menu" hidden>
+          <a href="#/profile">个人信息与改密</a>
+          <a href="/logout">退出登录</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <nav id="nav" class="nav"></nav>
+      <div class="sidebar-foot">
+        <div class="muted">v0.1.0 · 独立 Web 服务</div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="crumbs" id="crumbs"></div>
+      <div id="view" class="view"><div class="loading">加载中…</div></div>
+    </main>
+  </div>
+
+  <dialog id="modal" class="modal">
+    <form method="dialog" class="modal-body" id="modal-body"></form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

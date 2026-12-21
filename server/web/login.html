@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>登录 · AI 研发作业平台</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="page-login">
+  <main class="login-wrap">
+    <section class="login-brand">
+      <div class="logo">RDP</div>
+      <h1>AI 研发作业平台</h1>
+      <p class="tagline">需求 → 作业 → 门禁 → 推送 → 度量，一条可审计的研发流水线。</p>
+      <ul class="feature-list">
+        <li>四层需求树与追溯矩阵</li>
+        <li>作业状态机与两段式门禁</li>
+        <li>平台中介推送，Agent 不持凭证</li>
+        <li>阶段门 D1–D5、风险与问题台账</li>
+      </ul>
+    </section>
+
+    <section class="login-panel">
+      <form id="login-form" class="login-form" autocomplete="on">
+        <h2>账号登录</h2>
+        <label class="field">
+          <span>用户名</span>
+          <input name="username" autocomplete="username" placeholder="如 admin" required autofocus />
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required />
+        </label>
+        <button type="submit" class="btn-primary btn-block">登 录</button>
+        <p id="login-error" class="form-error" hidden></p>
+      </form>
+      <p class="login-foot">
+        演示账号：admin / pm / dev / reviewer / red / viewer<br />
+        初始口令见 <code>server/scripts/seed.mjs</code> 输出
+      </p>
+    </section>
+  </main>
+  <script src="/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# 运行时数据（真实账号库、平台库、上传文件）
+server/data/
+*.db
+*.db-wal
+*.db-shm
+
+# 模拟器生成物
+platform/sim/.work*/
+platform/sim/out*/
+
+# 依赖与构建产物
+node_modules/
+**/node_modules/
+dist/
+build/
+coverage/
+
+# 本地配置与日志
+.env
+.env.*
+!.env.example
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

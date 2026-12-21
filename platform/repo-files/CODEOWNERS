@@ -1,0 +1,13 @@
+# 代码归属（作业分发的元数据基础）
+# 说明：作业平台会读取本文件 + service_catalog 表来判定"这个仓库归谁、谁是评审人"。
+# 建议每个目录至少 2 人，避免单点依赖（风险台账 RSK-009）。
+
+*                       @terry-shen
+
+/backend/               @terry-shen
+/backend/src/services/  @terry-shen
+/backend/prisma/        @terry-shen
+/frontend/              @terry-shen
+/openspec/              @terry-shen
+/.github/               @terry-shen
+/platform/              @terry-shen

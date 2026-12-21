@@ -1,0 +1,36 @@
+{
+  "_comment": "全流程模拟数据：1 个项目、四层需求树（含 1 个悬挂 OR、1 个孤儿 AR 用于演示自检）、2 个待跑作业的需求。",
+  "project": {
+    "id": "PRJ-SIM-2026-Q4",
+    "name": "高中学习系统 · 全流程模拟迭代",
+    "customer": "模拟客户（某中学）",
+    "stage": "develop",
+    "milestones": ["M1 需求基线", "M2 开发完成", "M3 验证通过"]
+  },
+  "members": [
+    { "user": "pm-zhang", "role": "req_manager" },
+    { "user": "se-li", "role": "se" },
+    { "user": "designer-wang", "role": "designer" },
+    { "user": "dev-chen", "role": "developer" },
+    { "user": "qa-zhao", "role": "tester" },
+    { "user": "reviewer-1", "role": "pm" },
+    { "user": "reviewer-2", "role": "quality" }
+  ],
+  "requirements": [
+    { "id": "OR-001", "level": "OR", "parent": null, "title": "教师只能看到本班作业", "acceptance": "越权访问返回 403 且不返回数据", "status": "approved" },
+    { "id": "OR-002", "level": "OR", "parent": null, "title": "家长希望查看孩子成绩趋势（尚未分解）", "acceptance": "待补充", "status": "approved" },
+
+    { "id": "IR-001", "level": "IR", "parent": "OR-001", "title": "作业接口需校验用户与班级归属", "acceptance": "影响面：homework 路由、权限中间件；依赖：班级成员表", "status": "approved" },
+
+    { "id": "SR-002", "level": "SR", "parent": "IR-001", "title": "作业查询在 classId 与用户班级不一致时返回 403", "acceptance": "可测试：覆盖 3 类越权场景；可分配：homework 模块", "status": "testing" },
+    { "id": "SR-003", "level": "SR", "parent": "IR-001", "title": "越权访问需写审计日志", "acceptance": "可测试：审计表存在记录", "status": "draft" },
+
+    { "id": "AR-001", "level": "AR", "parent": "SR-002", "title": "补 classId 归属校验并加单测", "acceptance": "越权入参返回 403，单测通过", "status": "in_progress" },
+    { "id": "AR-003", "level": "AR", "parent": "SR-003", "title": "越权分支写审计日志", "acceptance": "审计表落一条记录", "status": "draft" },
+    { "id": "AR-999", "level": "AR", "parent": null, "title": "（孤儿需求，演示追溯自检用）", "acceptance": "无父需求，应被门禁拦下", "status": "draft" }
+  ],
+  "work_items": {
+    "AR-001": { "change_id": "2026-12-14-class-id-validation", "repo": "sim/repo", "base_branch": "main" },
+    "SR-002": { "change_id": "2026-12-14-class-id-validation", "repo": "sim/repo", "base_branch": "main" }
+  }
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>需求提交 · AI 研发作业平台</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="page-portal">
+  <main class="portal-wrap">
+    <header class="portal-head">
+      <div class="portal-logo">RDP</div>
+      <div>
+        <h1>需求提交</h1>
+        <p class="muted">提出你的诉求，我们会转成内部需求并给你一个编号</p>
+      </div>
+    </header>
+
+    <div id="portal-alert" class="portal-alert" hidden></div>
+
+    <form id="portal-form" class="portal-form" autocomplete="off">
+      <label class="field">
+        <span>你所在的项目</span>
+        <select name="projectId" id="portal-project" required></select>
+      </label>
+
+      <label class="field">
+        <span>需求标题</span>
+        <input name="title" maxlength="120" required placeholder="一句话说清要什么，例如：教师只能看到本班作业" />
+      </label>
+
+      <label class="field">
+        <span>你期望的效果（可选）</span>
+        <textarea name="expectation" rows="4" maxlength="2000" placeholder="什么场景下要有什​​么结果；怎样算做对了"></textarea>
+      </label>
+
+      <label class="field">
+        <span>你的联系方式（可选）</span>
+        <input name="contact" maxlength="80" placeholder="姓名 / 邮箱 / 工号，便于我们回访" />
+      </label>
+
+      <label class="field">
+        <span>提交凭证</span>
+        <input name="token" required placeholder="由项目负责人提供" />
+      </label>
+
+      <button type="submit" class="btn-primary" id="portal-submit">提交需求</button>
+      <p class="hint">提交后不会立刻承诺排期；产品会在需求树里拆解并给出计划。</p>
+    </form>
+
+    <section id="portal-done" class="portal-done" hidden>
+      <div class="done-mark">✓</div>
+      <h2>已收到</h2>
+      <p id="portal-ticket" class="ticket"></p>
+      <button type="button" class="btn-sm" id="portal-again">再提交一条</button>
+    </section>
+  </main>
+  <script src="/portal.js"></script>
+</body>
+</html>

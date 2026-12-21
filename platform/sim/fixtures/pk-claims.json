@@ -1,0 +1,88 @@
+{
+  "_comment": "红蓝军剧本：每段 2 轮，第 1 轮红军举证、蓝军修复；第 2 轮用于演示收敛与去重。",
+  "design": {
+    "maxRounds": 2,
+    "redBudgetTokens": 250000,
+    "rounds": [
+      {
+        "round": 1,
+        "claims": [
+          {
+            "id": "D1-01", "severity": "major", "impact": "security",
+            "claim": "方案未写回滚路径：classId 校验一旦误拦截，教师将看不到任何作业，且无开关可退",
+            "evidence": { "kind": "spec_clause", "ref": "openspec/specs/homework-photo-review/spec.md#L20" },
+            "affected": { "file": "openspec/changes/2026-12-14-class-id-validation/design.md", "line": 42 },
+            "resolvedByBlue": true
+          },
+          {
+            "id": "D1-02", "severity": "minor", "impact": "maintainability",
+            "claim": "缺少性能影响评估",
+            "evidence": null,
+            "affected": { "file": "design.md", "line": 10 }
+          }
+        ]
+      },
+      { "round": 2, "claims": [] }
+    ]
+  },
+  "build": {
+    "maxRounds": 3,
+    "redBudgetTokens": 300000,
+    "rounds": [
+      {
+        "round": 1,
+        "claims": [
+          {
+            "id": "B1-01", "severity": "blocker", "impact": "security",
+            "claim": "assertSameClass 只比较字符串，未校验用户是否属于该班级；构造 classId 即可读取他班作业",
+            "evidence": { "kind": "repro_script", "ref": ".dsh/pk/B1-01/repro.mjs" },
+            "affected": { "file": "backend/src/app.mjs", "line": 8 },
+            "resolvedByBlue": true
+          },
+          {
+            "id": "B1-02", "severity": "minor", "impact": "style",
+            "claim": "建议补充函数注释",
+            "evidence": null,
+            "affected": { "file": "backend/src/app.mjs", "line": 1 }
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "claims": [
+          {
+            "id": "B1-03", "severity": "blocker", "impact": "security",
+            "claim": "assertSameClass 只比较字符串，未校验用户是否属于该班级；构造 classId 即可读取他班作业",
+            "evidence": { "kind": "repro_script", "ref": ".dsh/pk/B1-03/repro.mjs" },
+            "affected": { "file": "backend/src/app.mjs", "line": 8 }
+          }
+        ]
+      }
+    ]
+  },
+  "verify": {
+    "maxRounds": 3,
+    "redBudgetTokens": 250000,
+    "rounds": [
+      {
+        "round": 1,
+        "claims": [
+          {
+            "id": "V1-01", "severity": "major", "impact": "correctness",
+            "claim": "未覆盖 null / 空串入参：getClassId(null) 返回空串，会与空 classId 误判为同班",
+            "evidence": { "kind": "failing_test", "ref": "backend/test/class.test.mjs#null-case" },
+            "affected": { "file": "backend/test/class.test.mjs", "line": 6 },
+            "resolvedByBlue": true
+          },
+          {
+            "id": "V1-02", "severity": "major", "impact": "maintainability",
+            "claim": "覆盖率上升集中在 happy path，异常分支（403 分支）仍无用例",
+            "evidence": { "kind": "measurement", "ref": "coverage/lcov-report/backend/src/app.mjs.html#L12" },
+            "affected": { "file": "backend/src/app.mjs", "line": 12 }
+          }
+        ]
+      },
+      { "round": 2, "claims": [] }
+    ]
+  }
+}

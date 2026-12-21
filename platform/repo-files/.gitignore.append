@@ -1,0 +1,33 @@
+# 追加到试点仓库根 .gitignore（体检 #5/#6/#7 的一次性治理）
+# 注意：已在仓库历史里的文件不会因此消失，需要单独的"大扫除"PR 删除。
+
+# 构建产物
+backend/dist/
+frontend/dist/
+*.test.js
+*.test.js.map
+*.test.d.ts
+*.js.map
+
+# 模型与二进制
+**/*.traineddata
+*.pptx
+
+# 一次性结果与样本
+import-result.json
+split-result.json
+mcq-test-output.json
+mineru-*-test.json
+*-result.json
+exam-text.txt
+
+# 临时脚本与产物
+scripts/tmp/
+.dsh/reports/
+.dsh/reviews/
+
+# 本地环境
+.env
+.env.local
+*.pem
+*.p12

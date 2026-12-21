@@ -1,0 +1,48 @@
+{
+  "_comment": "模拟数据：一个项目 + 四层需求树 + 一个待开发工作项。不连接任何真实系统。",
+  "project": {
+    "id": "PRJ-SIM-2026-Q4",
+    "name": "高中学习系统 · 模拟迭代",
+    "customer": "模拟客户（某中学）",
+    "product_line": "高中学习系统",
+    "stage": "develop"
+  },
+  "members": [
+    { "user": "pm-zhang", "role": "req_manager" },
+    { "user": "se-li", "role": "se" },
+    { "user": "designer-wang", "role": "designer" },
+    { "user": "dev-chen", "role": "developer" },
+    { "user": "qa-zhao", "role": "tester" },
+    { "user": "reviewer-1", "role": "pm" },
+    { "user": "reviewer-2", "role": "quality" }
+  ],
+  "requirements": [
+    {
+      "id": "OR-001", "level": "OR", "parent": null,
+      "title": "教师希望作业列表按班级隔离，避免看到其他班作业",
+      "acceptance": "越权访问返回 403 且不返回任何作业数据", "status": "approved"
+    },
+    {
+      "id": "IR-001", "level": "IR", "parent": "OR-001",
+      "title": "作业接口需要校验当前用户与班级的归属关系",
+      "acceptance": "影响面：homework 路由、权限中间件；依赖：班级成员表", "status": "approved"
+    },
+    {
+      "id": "SR-002", "level": "SR", "parent": "IR-001",
+      "title": "作业查询接口在入参 classId 与用户班级不一致时返回 403",
+      "acceptance": "可测试：单测覆盖 3 类越权场景；可分配：homework 模块", "status": "testing"
+    },
+    {
+      "id": "AR-001", "level": "AR", "parent": "SR-002",
+      "title": "在 homework 路由补 classId 归属校验并加单测",
+      "acceptance": "接口对越权入参返回 403，且新增单测通过", "status": "in_progress"
+    }
+  ],
+  "work_item": {
+    "id": "DEMAND-SIM-001",
+    "change_id": "2026-12-14-class-id-validation",
+    "requirement_id": "AR-001",
+    "repo": "sim/repo",
+    "base_branch": "main"
+  }
+}

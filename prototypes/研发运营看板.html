@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>研发运营看板 · 原型（Mock 数据）</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --line:#e3e6ea; --text:#1b1f24; --sub:#6b7280;
+    --blue:#2b6cb0; --green:#2f855a; --amber:#b7791f; --red:#c53030; --grey:#9aa1a9;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.10);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:13px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1360px;margin:0 auto;padding:18px 20px 40px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.2px}
+  .mock{font-size:11px;color:#a15c00;background:#fff7e6;border:1px solid #ffd8a8;
+    padding:2px 8px;border-radius:10px}
+  .meta{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:10px;align-items:center}
+  select{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 8px;color:var(--text);font:inherit}
+  .grid{display:grid;gap:12px}
+  .kpis{grid-template-columns:repeat(6,1fr)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:var(--shadow)}
+  .kpi-l{color:var(--sub);font-size:12px;display:flex;justify-content:space-between}
+  .kpi-v{font-size:24px;font-weight:660;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .kpi-v small{font-size:12px;font-weight:500;color:var(--sub);margin-left:3px}
+  .delta{font-size:11.5px;display:inline-flex;align-items:center;gap:3px}
+  .up{color:var(--green)} .down{color:var(--red)} .flat{color:var(--sub)}
+  .stages{grid-template-columns:repeat(4,1fr);margin-top:12px}
+  .stage{display:flex;gap:10px;align-items:flex-start}
+  .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:0 0 auto}
+  .s-green{background:var(--green)} .s-amber{background:var(--amber)} .s-red{background:var(--red)}
+  .stage h3{margin:0;font-size:13.5px;font-weight:620}
+  .stage p{margin:3px 0 0;color:var(--sub);font-size:11.5px;line-height:1.45}
+  .cols{display:grid;grid-template-columns:268px 1fr;gap:12px;margin-top:12px;align-items:start}
+  .tree h4{margin:0 0 6px;font-size:12px;color:var(--sub);font-weight:600;letter-spacing:.4px}
+  .grp{margin-bottom:10px}
+  .grp-title{font-size:12.5px;font-weight:620;padding:4px 6px;display:flex;justify-content:space-between;cursor:default}
+  .grp-title span.n{color:var(--sub);font-weight:400}
+  .item{padding:5px 8px;border-radius:6px;cursor:pointer;color:#374151;display:flex;justify-content:space-between;gap:6px}
+  .item:hover{background:#eef2f7}
+  .item.on{background:#e6efff;color:#123f7a;font-weight:600}
+  .item em{font-style:normal;color:var(--grey);font-size:11px}
+  .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--sub);background:#fafbfc}
+  .pill.red{background:#fff5f5;border-color:#feb2b2;color:var(--red)}
+  .pill.amber{background:#fffaf0;border-color:#fbd38d;color:var(--amber)}
+  .pill.green{background:#f0fff4;border-color:#9ae6b4;color:var(--green)}
+  .sec-h{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+  .sec-h h2{font-size:14px;margin:0;font-weight:640}
+  .sec-h .hint{color:var(--sub);font-size:11.5px}
+  table{width:100%;border-collapse:collapse;font-size:12.3px}
+  th{text-align:left;color:var(--sub);font-weight:600;border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+  td{border-bottom:1px solid #f0f2f4;padding:6px 8px;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .mini .card{padding:9px 11px}
+  .mini .kpi-v{font-size:18px;margin:4px 0 0}
+  .spark{width:64px;height:20px;display:block}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .risk-matrix{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;font-size:11px}
+  .rm-h{color:var(--sub);text-align:center;padding:2px}
+  .rm-c{height:26px;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600}
+  .rm-c.l1{background:#c6f6d5;color:#22543d} .rm-c.l2{background:#fefcbf;color:#744210}
+  .rm-c.l3{background:#fbd38d;color:#7b341e} .rm-c.l4{background:#fc8181}
+  .rm-c.l5{background:#c53030}
+  .legend{color:var(--sub);font-size:11px;margin-top:6px}
+  footer{margin-top:18px;color:var(--sub);font-size:11.5px;line-height:1.7;border-top:1px dashed var(--line);padding-top:10px}
+  code{background:#eef1f4;padding:1px 5px;border-radius:4px;font-size:11.5px}
+  @media (max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.stages{grid-template-columns:repeat(2,1fr)}
+    .cols{grid-template-columns:1fr}.two{grid-template-columns:1fr}.mini{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>研发运营看板</h1>
+    <span class="mock" id="src">原型 · Mock 数据 · 不代表真实经营结果</span>
+    <div class="meta">
+      <select id="period">
+        <option>2026-12-08 ~ 2026-12-14</option>
+        <option>2026-12-01 ~ 2026-12-07</option>
+        <option>2026-11-24 ~ 2026-11-30</option>
+      </select>
+      <span>团队：高中学习系统开发小组</span>
+      <span id="gen"></span>
+    </div>
+  </header>
+
+  <!-- L0 北极星 -->
+  <section class="grid kpis" id="kpis"></section>
+
+  <!-- L0 四段灯 -->
+  <section class="grid stages" id="stages"></section>
+
+  <!-- L1/L2 -->
+  <section class="cols">
+    <aside class="card tree">
+      <h4>段位 / 小类</h4>
+      <div id="tree"></div>
+    </aside>
+    <main class="card" id="detail"></main>
+  </section>
+
+  <!-- 问题 + 风险 -->
+  <section class="cols" style="grid-template-columns:1.35fr 1fr">
+    <div class="card">
+      <div class="sec-h"><h2>问题台账</h2><span class="hint">门禁 findings / PK 有效 claim / 评审 blocker</span></div>
+      <table id="issues"></table>
+    </div>
+    <div class="card">
+      <div class="sec-h"><h2>风险台账 · Top5</h2><span class="hint">按风险值 P×I 排序</span></div>
+      <table id="risks"></table>
+      <div class="legend">风险值 = 概率 × 影响（1–5），≥16 高 / 8–15 中 / ≤7 低</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <div class="sec-h"><h2>风险矩阵</h2><span class="hint">格内数字为落在该格的风险条目数</span></div>
+    <div class="risk-matrix" id="matrix"></div>
+    <div class="legend">横轴：影响 1→5　纵轴：概率 5→1</div>
+  </section>
+
+  <footer>
+    数据来源（设计）：Run 事件、门禁结果 <code>gate_result</code>、PK <code>pk_claim</code>、知识埋点 <code>knowledge_usage</code>、
+    Skill <code>skill_usage</code>、Git/CI/缺陷库。<br />
+    每个指标必须有 <code>owner</code> 与三色阈值；风险条目必须有 <code>trigger</code>（触发信号）、<code>owner</code>、<code>review_due</code>，否则不允许上看板。<br />
+    详见 <code>docs/研发运营与风险治理设计.md</code>。
+  </footer>
+</div>
+
+<script>
+const MOCK = {
+  kpi: [
+    {l:"需求吞吐", v:12, u:"个/周", d:+9.1, good:"up", s:[8,9,11,10,12]},
+    {l:"端到端周期", v:4.6, u:"天", d:-12.4, good:"down", s:[6.2,5.8,5.4,5.1,4.6]},
+    {l:"AI 合入采纳率", v:71, u:"%", d:+4.2, good:"up", s:[58,62,65,68,71]},
+    {l:"门禁拦截率", v:23, u:"%", d:+3.0, good:"neutral", s:[14,18,20,21,23]},
+    {l:"单需求成本", v:9.8, u:"元", d:+6.5, good:"down", s:[7.1,8.0,8.6,9.2,9.8]},
+    {l:"缺陷逃逸率", v:2.1, u:"%", d:-0.6, good:"down", s:[3.4,3.1,2.8,2.4,2.1]}
+  ],
+  stages: [
+    {n:"设计", st:"amber", tip:"架构与依赖退化：循环依赖 +3；接口契约校验失败 1 次"},
+    {n:"开发", st:"green", tip:"一次通过率 78%，AI 采纳率 71%，成本可控"},
+    {n:"测试", st:"amber", tip:"覆盖率 +0.4% 但变异得分下降 4pt，断言强度不足"},
+    {n:"发布", st:"red", tip:"变更失败率 8.3%（阈值 5%），本周 1 次回滚"}
+  ],
+  tree: [
+    {g:"设计", items:[
+      {k:"d.scheme", n:"方案设计", tag:"6"},
+      {k:"d.arch", n:"架构与依赖", tag:"!"},
+      {k:"d.api", n:"接口契约", tag:"!"},
+      {k:"d.data", n:"数据模型", tag:"2"},
+      {k:"d.nfr", n:"非功能需求", tag:"—"}
+    ]},
+    {g:"开发", items:[
+      {k:"c.impl", n:"编码实现", tag:"9"},
+      {k:"c.bug", n:"缺陷修复", tag:"3"},
+      {k:"c.debt", n:"重构与技术债", tag:"!"},
+      {k:"c.dep", n:"依赖管理", tag:"1"},
+      {k:"c.lint", n:"代码规范", tag:"17"}
+    ]},
+    {g:"测试", items:[
+      {k:"t.case", n:"用例设计", tag:"8"},
+      {k:"t.cov", n:"覆盖与有效性", tag:"!"},
+      {k:"t.reg", n:"回归", tag:"2"},
+      {k:"t.def", n:"缺陷发现", tag:"3"},
+      {k:"t.red", n:"红军表现", tag:"5"}
+    ]},
+    {g:"发布", items:[
+      {k:"r.chg", n:"变更", tag:"!"},
+      {k:"r.stab", n:"稳定性", tag:"—"},
+      {k:"r.cost", n:"成本", tag:"—"},
+      {k:"r.comp", n:"合规", tag:"—"}
+    ]}
+  ],
+  detail: {
+    "d.arch": {n:"架构与依赖", st:"amber",
+      m:[{l:"分层违规",v:3,d:+3,good:"down"},{l:"循环依赖",v:2,d:+1,good:"down"},{l:"新增耦合",v:5,d:+2,good:"down"},{l:"规则覆盖",v:"86%",d:+6,good:"up"}],
+      iss:[
+        {t:"services → routes 反向依赖", s:"major", src:"depcruise", own:"sms-platform", st:"修复中", age:"3d"},
+        {t:"learning-service 与 netdisk-index-service 循环引用", s:"major", src:"depcruise", own:"sms-platform", st:"待定责", age:"6d"}
+      ],
+      rk:[
+        {t:"模块边界持续退化，半年后无法拆分", p:4,i:4, own:"架构 Owner"},
+        {t:"大文件（38KB/58KB）阻碍并行开发", p:3,i:3, own:"开发负责人"}
+      ]},
+    "c.impl": {n:"编码实现", st:"green",
+      m:[{l:"作业数",v:9,d:+2,good:"up"},{l:"一次通过率",v:"78%",d:+9,good:"up"},{l:"AI 合入采纳率",v:"71%",d:+4,good:"up"},{l:"PK 有效发现",v:6,d:+2,good:"up"}],
+      iss:[
+        {t:"homework.ts 入参未校验 classId 归属", s:"blocker", src:"PK·红军", own:"张三", st:"已修复", age:"1d"},
+        {t:"日志疑似含学生姓名", s:"critical", src:"semgrep", own:"李四", st:"修复中", age:"2d"}
+      ],
+      rk:[
+        {t:"红军覆盖不足导致越权类缺陷逃逸", p:3,i:5, own:"开发负责人"},
+        {t:"一次性学习成本高，新成员上手慢", p:2,i:2, own:"平台组"}
+      ]},
+    "t.cov": {n:"覆盖与有效性", st:"amber",
+      m:[{l:"行覆盖率",v:"64%",d:+0.4,good:"up"},{l:"变异得分",v:"52%",d:-4,good:"up"},{l:"增量覆盖",v:"81%",d:+2,good:"up"},{l:"弱断言",v:7,d:+3,good:"down"}],
+      iss:[
+        {t:"7 处断言恒真（expect(true).toBe(true)）", s:"major", src:"门禁", own:"测试负责人", st:"修复中", age:"4d"},
+        {t:"覆盖率上升但变异得分下降，用例有效性存疑", s:"major", src:"运营观察", own:"测试负责人", st:"待定责", age:"2d"}
+      ],
+      rk:[
+        {t:"测试有效性幻觉：覆盖率高但缺陷仍在逃逸", p:4,i:4, own:"测试负责人"},
+        {t:"变异测试缺失导致无法证明断言有效", p:3,i:3, own:"平台组"}
+      ]},
+    "r.chg": {n:"变更", st:"red",
+      m:[{l:"发布次数",v:6,d:-1,good:"neutral"},{l:"变更失败率",v:"8.3%",d:+3.3,good:"down"},{l:"回滚次数",v:1,d:+1,good:"down"},{l:"变更含测试证据",v:"100%",d:0,good:"up"}],
+      iss:[
+        {t:"本次回滚无回滚预案", s:"critical", src:"人工评审", own:"运维", st:"已修复", age:"1d"},
+        {t:"发布窗口与评审排期冲突导致赶工", s:"major", src:"运营观察", own:"交付负责人", st:"待定责", age:"5d"}
+      ],
+      rk:[
+        {t:"变更失败率超阈值，发布权限可能被收紧", p:4,i:4, own:"交付负责人"},
+        {t:"灰度与回滚演练缺失", p:3,i:4, own:"运维"}
+      ]}
+  },
+  issues: [
+    {id:"ISS-1042", t:"homework.ts 入参未校验 classId 归属（越权读取）", s:"blocker", st:"编码实现", src:"PK·红军", own:"张三", age:"1d", state:"已修复"},
+    {id:"ISS-1041", t:"日志疑似包含学生姓名", s:"critical", st:"编码实现", src:"semgrep", own:"李四", age:"2d", state:"修复中"},
+    {id:"ISS-1039", t:"services → routes 反向依赖", s:"major", st:"架构与依赖", src:"depcruise", own:"sms-platform", age:"3d", state:"修复中"},
+    {id:"ISS-1037", t:"7 处断言恒真，属无效测试", s:"major", st:"用例设计", src:"门禁", own:"测试负责人", age:"4d", state:"修复中"},
+    {id:"ISS-1034", t:"本次回滚未提供回滚预案", s:"critical", st:"变更", src:"人工评审", own:"运维", age:"1d", state:"已修复"},
+    {id:"ISS-1031", t:"契约破坏性变更未标注版本", s:"major", st:"接口契约", src:"openapi-lint", own:"架构 Owner", age:"6d", state:"待定责"}
+  ],
+  risks: [
+    {id:"RSK-007", t:"学生个人信息泄漏（日志/提交/知识条目）", c:"安全", p:4,i:5, own:"安全负责人", st:"已触发", due:"2026-12-20"},
+    {id:"RSK-003", t:"门禁被绕过（豁免泛滥）", c:"治理", p:3,i:4, own:"平台组", st:"监控中", due:"2026-12-27"},
+    {id:"RSK-011", t:"测试有效性下降（覆盖高但逃逸升）", c:"质量", p:4,i:4, own:"测试负责人", st:"已触发", due:"2026-12-19"},
+    {id:"RSK-002", t:"数据模型漂移（schema 改无迁移）", c:"质量", p:3,i:4, own:"架构 Owner", st:"监控中", due:"2027-01-10"},
+    {id:"RSK-009", t:"Agent 成本失控", c:"成本", p:3,i:3, own:"平台组", st:"监控中", due:"2027-01-03"}
+  ]
+};
+
+// 有真实数据（构建时注入或宿主注入）就用真实数据，否则回退到演示数据
+const DATA = (typeof window !== 'undefined' && window.__RDP_DASH__ && Array.isArray(window.__RDP_DASH__.kpi))
+  ? window.__RDP_DASH__
+  : MOCK;
+
+const $ = s => document.querySelector(s);
+const cls = v => v > 0 ? "up" : v < 0 ? "down" : "flat";
+const arrow = v => v > 0 ? "▲" : v < 0 ? "▼" : "—";
+
+function spark(arr, good){
+  const w=64,h=20,min=Math.min(...arr),max=Math.max(...arr),sp=(max-min)||1;
+  const pts=arr.map((v,i)=>[i*(w/(arr.length-1)), h-2-((v-min)/sp)*(h-4)]);
+  const d="M"+pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" L");
+  const rising = arr[arr.length-1] >= arr[0];
+  const ok = good==="up" ? rising : good==="down" ? !rising : null;
+  const color = ok===null ? "#9aa1a9" : ok ? "#2f855a" : "#c53030";
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+
+function renderKpis(){
+  $("#kpis").innerHTML = DATA.kpi.map(k=>`
+    <div class="card">
+      <div class="kpi-l"><span>${k.l}</span>${spark(k.s,k.good)}</div>
+      <div class="kpi-v">${k.v}<small>${k.u}</small></div>
+      <div class="delta ${cls(k.d)}">${arrow(k.d)} ${Math.abs(k.d)}% <span style="color:var(--sub)">环比</span></div>
+    </div>`).join("");
+}
+
+function renderStages(){
+  $("#stages").innerHTML = DATA.stages.map(s=>`
+    <div class="card stage">
+      <span class="dot s-${s.st==="amber"?"amber":s.st}"></span>
+      <div><h3>${s.n}</h3><p>${s.tip}</p></div>
+    </div>`).join("");
+}
+
+function renderTree(active){
+  $("#tree").innerHTML = DATA.tree.map(g=>`
+    <div class="grp">
+      <div class="grp-title">${g.g}<span class="n">${g.items.length}</span></div>
+      ${g.items.map(it=>`<div class="item ${it.k===active?"on":""}" data-k="${it.k}">
+        <span>${it.n}</span><em>${it.tag}</em></div>`).join("")}
+    </div>`).join("");
+  document.querySelectorAll(".item").forEach(el=>{
+    el.onclick = ()=> renderDetail(el.dataset.k);
+  });
+}
+
+function renderDetail(key){
+  const d = DATA.detail[key];
+  const j = DATA.detail[Object.keys(DATA.detail)[0]];
+  const use = d || j;
+  const empty = !d;
+  renderTree(key);
+  $("#detail").innerHTML = `
+    <div class="sec-h">
+      <h2>${use.n}</h2>
+      <span class="pill ${use.st}">${{green:"健康",amber:"关注",red:"异常"}[use.st]}</span>
+      ${empty ? `<span class="hint">该小类尚未接入数据（按分期计划 P1/P2 上线）</span>` : ""}
+    </div>
+    <div class="mini">${use.m.map(m=>`
+      <div class="card">
+        <div class="kpi-l">${m.l}</div>
+        <div class="kpi-v">${m.v}</div>
+        <div class="delta ${cls(m.d)}">${arrow(m.d)} ${Math.abs(m.d)}${typeof m.d==="number"&&Math.abs(m.d)>1?"":"%"}</div>
+      </div>`).join("")}</div>
+    <div class="two">
+      <div>
+        <div class="sec-h"><h2 style="font-size:13px">问题</h2><span class="hint">${use.iss.length} 条</span></div>
+        <table><thead><tr><th>问题</th><th>级别</th><th>责任人</th><th>状态</th><th>时长</th></tr></thead><tbody>
+        ${use.iss.map(i=>`<tr><td>${i.t}<div class="hint" style="color:var(--sub);font-size:11px">来源：${i.src}</div></td>
+          <td><span class="pill ${i.s==="blocker"?"red":i.s==="critical"?"red":"amber"}">${i.s}</span></td>
+          <td>${i.own}</td><td>${i.st}</td><td class="num">${i.age}</td></tr>`).join("")}
+        </tbody></table>
+      </div>
+      <div>
+        <div class="sec-h"><h2 style="font-size:13px">风险</h2><span class="hint">P×I</span></div>
+        <table><thead><tr><th>风险</th><th>P×I</th><th>责任人</th></tr></thead><tbody>
+        ${use.rk.map(r=>`<tr><td>${r.t}</td><td class="num"><b>${r.p*r.i}</b> <span class="hint">(${r.p}×${r.i})</span></td><td>${r.own}</td></tr>`).join("")}
+        </tbody></table>
+      </div>
+    </div>`;
+}
+
+function renderIssues(){
+  $("#issues").innerHTML = `<thead><tr><th>ID</th><th>问题</th><th>级别</th><th>小类</th><th>来源</th><th>责任人</th><th>时长</th><th>状态</th></tr></thead><tbody>
+    ${DATA.issues.map(i=>`<tr>
+      <td class="num">${i.id}</td><td>${i.t}</td>
+      <td><span class="pill ${i.s==="blocker"||i.s==="critical"?"red":"amber"}">${i.s}</span></td>
+      <td>${i.st}</td><td>${i.src}</td><td>${i.own}</td><td class="num">${i.age}</td><td>${i.state}</td></tr>`).join("")}
+    </tbody>`;
+}
+
+function renderRisks(){
+  const level = p => p.p*p.i>=16 ? "red" : p.p*p.i>=8 ? "amber" : "green";
+  $("#risks").innerHTML = `<thead><tr><th>ID</th><th>风险</th><th>值</th><th>责任人</th><th>状态</th><th>复盘</th></tr></thead><tbody>
+    ${DATA.risks.map(p=>`<tr>
+      <td class="num">${p.id}</td><td>${p.t}<div class="hint" style="font-size:11px;color:var(--sub)">${p.c}</div></td>
+      <td><span class="pill ${level(p)}">${p.p*p.i}</span></td>
+      <td>${p.own}</td><td>${p.st}</td><td class="num">${p.due}</td></tr>`).join("")}
+    </tbody>`;
+}
+
+function renderMatrix(){
+  const cells=[];
+  for(let p=5;p>=1;p--){
+    cells.push(`<div class="rm-h">P${p}</div>`);
+    for(let i=1;i<=5;i++){
+      const n=DATA.risks.filter(r=>r.p===p&&r.i===i).length;
+      const v=p*i;
+      const lv=v>=16?5:v>=12?4:v>=8?3:v>=4?2:1;
+      cells.push(`<div class="rm-c l${lv}">${n||""}</div>`);
+    }
+  }
+  const head=["影响→"].concat([1,2,3,4,5].map(x=>`I${x}`)).map(t=>`<div class="rm-h">${t}</div>`).join("");
+  $("#matrix").innerHTML = head + cells.join("");
+}
+
+renderKpis(); renderStages(); renderDetail(Object.keys(DATA.detail ?? {})[0] ?? "c.impl"); renderIssues(); renderRisks(); renderMatrix();
+if (DATA.meta) {
+  const el = document.getElementById("src");
+  if (el) el.textContent = `数据源：${DATA.meta.source} · ${DATA.meta.generatedAt} · ${DATA.meta.runs} 个作业`;
+}
+$("#gen").textContent = "生成时间 " + new Date().toLocaleString("zh-CN",{hour12:false});
+$("#period").onchange = e => { $("#gen").textContent = "已切换周期（原型不重算）：" + e.target.value; };
+</script>
+</body>
+</html>

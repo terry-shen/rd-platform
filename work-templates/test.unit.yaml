@@ -1,0 +1,140 @@
+# 作业模板：用例设计与补测（含红蓝军找漏测）
+# 规范见 ./README.md（v1 冻结）
+id: test.unit
+version: 1
+stage: verify
+title: 为变更补齐可杀变异的测试用例
+owner: sms-platform
+role: qa
+executor: agent
+
+model:
+  route: cloud
+  preferred: deepseek-chat
+  fallback: qwen-max
+
+trigger:
+  event: mr.created
+
+inputs:
+  required: [change_id, change_request]
+  optional: [coverage_report, spec_path]
+
+context:
+  repo: terry-shen/senior_middle_school_study
+  base_branch: main
+  paths: [backend/tests, backend/src]
+  specs: [openspec/specs]
+
+knowledge:
+  required: [standard, code_fact]
+  scope: [repo]
+  max_tokens: 10000
+  cite: true
+
+agent:
+  preset: sms-test-designer
+  skills: [sms-test-pyramid@1, sms-repo-conventions@1]
+  tools: [fs, shell, lsp]
+  sandbox: workspace-write
+  max_turns: 40
+  budget_tokens: 500000
+  timeout: 2h
+
+pk:                          # 测试段 PK：红军找漏测
+  enabled: true
+  blue: {preset: sms-test-designer, model: deepseek-chat}
+  red:
+    preset: sms-red-tester
+    model: qwen-max
+    rounds_max: 3
+    budget_tokens: 250000
+  judge: {mode: "agent+human", evidence_required: true}
+  converge: {max_rounds: 3, stop_when: no_new_major_2_rounds}
+  binding: advisory
+
+quality:
+  tools: [jest, jest-coverage, flaky-check]
+  report_to: .dsh/reports/{run_id}/
+
+outputs:
+  - {kind: test_report, required: true}
+  - {kind: change_request, required: true}     # 新增的用例本身是代码变更
+  - {kind: change_note, required: false}
+
+gates:
+  pre_push:
+    - kind: commit_review
+      check: human_approved
+      blocking: true
+      scope: run
+      params: {min_reviewers: 1}
+
+    - kind: test
+      check: pass
+      blocking: true
+      scope: run
+      params: {cmd: "npx jest --ci --silent", cwd: backend, env: {NODE_ENV: test}}
+
+    - kind: custom
+      check: assertions_not_weak
+      blocking: true
+      scope: run
+      params: {deny_patterns: ["expect(true).toBe(true)", "expect(1).toBe(1)", "skip(", "todo("]}
+
+    - kind: forbidden_paths
+      check: no_build_artifacts
+      blocking: true
+      scope: run
+      params: {patterns: ["**/*.test.js", "**/*.test.js.map", "**/*.test.d.ts"]}
+
+  post_push:
+    - kind: coverage_delta
+      check: gte
+      blocking: true         # 测试作业的本职就是提升覆盖
+      scope: merge
+      params: {threshold_pct: 0}
+
+    - kind: custom
+      check: knowledge_cited
+      blocking: true
+      scope: run
+      params: {require: [KB-]}
+
+    - kind: custom
+      check: pk_converged
+      blocking: false
+      scope: merge
+      params: {max_open_blocker: 0}
+
+    - kind: human_review
+      check: approved
+      blocking: true
+      scope: merge
+      params: {min_approvals: 1, distinct_from_commit_reviewer: true}
+
+    - kind: budget
+      check: within
+      blocking: true
+      scope: run
+      params: {tokens: 500000, wall_clock: 2h, on_exceed: pause_and_ask}
+
+commit_policy:
+  allow_commit: true
+  push_requires_review: true
+  trailer: [X-DSH-Run-Id, X-DSH-Template, X-DSH-Model]
+
+sla:
+  first_response: 30m
+  complete: 1d
+
+metrics:
+  - mr_first_pass_rate
+  - review_hours
+  - token_cost
+  - pk_find_rate
+  - pk_valid_find_rate
+  - defect_escape_rate
+
+handoff:
+  on_pass: [review.mr]

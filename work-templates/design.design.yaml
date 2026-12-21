@@ -1,0 +1,128 @@
+# 作业模板：方案设计（含红蓝军）
+# 规范见 ./README.md（v1 冻结）
+id: design.design
+version: 1
+stage: design
+title: 产出可评审的方案设计与 ADR
+owner: sms-platform
+role: architect
+executor: hybrid             # Agent 出草案，人定稿
+
+model:
+  route: cloud
+  preferred: deepseek-chat
+  fallback: qwen-max
+
+trigger:
+  event: workitem.created
+
+inputs:
+  required: [change_id, requirement]
+  optional: [constraint_list, related_issue]
+
+context:
+  repo: terry-shen/senior_middle_school_study
+  base_branch: main
+  paths: [openspec, backend/src, frontend/src]
+  specs: [openspec/specs]
+
+knowledge:
+  required: [standard, code_fact, lesson]
+  scope: [repo, team]
+  max_tokens: 16000
+  cite: true
+
+agent:
+  preset: sms-designer
+  skills: [sms-arch-checklist@1, sms-repo-conventions@1]
+  tools: [fs, lsp, web]
+  sandbox: workspace-write
+  max_turns: 40
+  budget_tokens: 500000
+  timeout: 2h
+
+pk:                          # 设计段 PK：红军攻击非功能需求与隐含假设
+  enabled: true
+  blue: {preset: sms-designer, model: deepseek-chat}
+  red:
+    preset: sms-red-architect
+    model: qwen-max
+    rounds_max: 2            # 设计段判定最难，控制在 2 轮
+    budget_tokens: 250000
+  judge: {mode: "agent+human", evidence_required: true}
+  converge: {max_rounds: 2, stop_when: no_new_blocker_1_round}
+  binding: advisory
+
+quality:
+  tools: [design-checklist, depcruise, complexity-metrics]
+  report_to: .dsh/reports/{run_id}/
+
+outputs:
+  - {kind: design_doc, required: true}
+  - {kind: change_note, required: true}
+
+gates:
+  pre_push:
+    - kind: commit_review
+      check: human_approved
+      blocking: true
+      scope: run
+      params: {min_reviewers: 1, timeout_action: escalate_after_30m}
+
+    - kind: custom
+      check: design_completeness
+      blocking: true
+      scope: run
+      params:
+        require_sections: [背景与目标, 方案对比, 数据与接口, 非功能需求, 失败模式与回滚, 监控与告警]
+
+    - kind: forbidden_paths
+      check: no_build_artifacts
+      blocking: true
+      scope: run
+      params: {patterns: ["**/*.traineddata", "*.pptx", "*.png"]}
+
+  post_push:
+    - kind: custom
+      check: knowledge_cited
+      blocking: true
+      scope: run
+      params: {require: [KB-]}
+
+    - kind: custom
+      check: pk_converged
+      blocking: false        # 设计段 PK 只记录，由人工评审决定是否采纳
+      scope: merge
+      params: {max_open_blocker: 0}
+
+    - kind: human_review
+      check: approved
+      blocking: true
+      scope: merge
+      params: {min_approvals: 2, roles: [architect, owner]}   # 架构评审双签
+
+    - kind: budget
+      check: within
+      blocking: true
+      scope: run
+      params: {tokens: 500000, wall_clock: 2h, on_exceed: pause_and_ask}
+
+commit_policy:
+  allow_commit: true
+  push_requires_review: true
+  trailer: [X-DSH-Run-Id, X-DSH-Template, X-DSH-Model]
+
+sla:
+  first_response: 4h
+  complete: 3d
+
+metrics:
+  - review_hours
+  - knowledge_hit_rate
+  - pk_find_rate
+  - pk_valid_find_rate
+  - rework_rate
+  - token_cost
+
+handoff:
+  on_pass: [impl.feature]

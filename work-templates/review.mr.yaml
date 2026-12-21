@@ -1,0 +1,78 @@
+# 作业模板：结构化代码评审（辅助类，不阻断合并）
+# 规范见 ./README.md（v1 冻结）
+id: review.mr
+version: 1
+stage: verify
+title: 对变更请求产出结构化评审意见
+owner: sms-platform
+role: reviewer
+executor: agent
+
+model:
+  route: cloud
+  preferred: deepseek-chat
+
+trigger:
+  event: mr.created
+
+inputs:
+  required: [change_request, change_id]
+  optional: [spec_path, related_issue]
+
+context:
+  repo: terry-shen/senior_middle_school_study
+  base_branch: main
+  paths: [backend/src, frontend/src]
+  specs: [openspec/specs]
+
+agent:
+  preset: sms-reviewer
+  skills: [review-checklist@1, sms-repo-conventions@1]   # 必须固定版本
+  tools: [fs, git, lsp]
+  sandbox: read-only           # 评审作业只读，物理上不可能改码
+  max_turns: 30
+  budget_tokens: 300000
+  timeout: 30m
+
+outputs:
+  - kind: review_findings
+    required: true
+    path: .dsh/reviews/{change_id}.json
+
+gates:
+  pre_push: []                 # 评审作业不产生提交，没有 push
+
+  post_push:
+    # 只校验产物本身合法（Run 能否 Done），不阻断合并
+    - kind: custom
+      check: findings_schema_valid
+      blocking: true
+      scope: run
+      params: {schema: review_findings, max_blocker: 0, severity_enum: [blocker, critical, major, minor]}
+
+    - kind: custom
+      check: evidence_present
+      blocking: true
+      scope: run
+      params: {require_file_line: true, require_reason: true}
+
+    - kind: budget
+      check: within
+      blocking: true
+      scope: run
+      params: {tokens: 300000, wall_clock: 30m}
+
+commit_policy:
+  allow_commit: false
+  push_requires_review: true
+  trailer: []
+
+sla:
+  first_response: 15m
+  complete: 2h
+
+metrics:
+  - review_comment_density
+  - blocker_count
+  - review_hours
+  - token_cost
