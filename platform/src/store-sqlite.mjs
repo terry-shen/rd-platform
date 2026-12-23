@@ -54,6 +54,10 @@ const ADDITIVE_COLUMNS = {
   ],
   task: [
     { name: 'workdir', ddl: 'TEXT' },
+    { name: 'workspace_mode', ddl: 'TEXT' },
+    { name: 'worktree_path', ddl: 'TEXT' },
+    { name: 'worktree_branch', ddl: 'TEXT' },
+    { name: 'execution_backend', ddl: 'TEXT' },
     { name: 'kind', ddl: 'TEXT' },
     { name: 'created_by', ddl: 'TEXT' },
     { name: 'reviewer', ddl: 'TEXT' },
@@ -317,13 +321,16 @@ export function createSqliteStore({ file = ':memory:', schemaPath = DEFAULT_SCHE
     selectAgent: q(`SELECT * FROM agent WHERE id = ?`),
     selectAgents: q(`SELECT * FROM agent WHERE (? IS NULL OR project_id = ?) ORDER BY created_at ASC`),
   upsertTask: q(`INSERT INTO task (id, project_id, requirement_id, kind, template_id, template_version, agent_id,
-    executor_id, model, title, prompt, workdir, created_by, reviewer, review_state, reviewed_at, review_note,
+    executor_id, model, title, prompt, workdir, workspace_mode, worktree_path, worktree_branch, execution_backend,
+    created_by, reviewer, review_state, reviewed_at, review_note,
     base_commit, skills_json, priority, state, created_at, started_at, finished_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
     kind = excluded.kind,
     agent_id = excluded.agent_id, executor_id = excluded.executor_id, model = excluded.model,
                       title = excluded.title, prompt = excluded.prompt, workdir = excluded.workdir,
+                      workspace_mode = excluded.workspace_mode, worktree_path = excluded.worktree_path,
+                      worktree_branch = excluded.worktree_branch, execution_backend = excluded.execution_backend,
                       created_by = excluded.created_by, priority = excluded.priority,
                       reviewer = excluded.reviewer, review_state = excluded.review_state,
                       reviewed_at = excluded.reviewed_at, review_note = excluded.review_note,
@@ -609,8 +616,9 @@ export function createSqliteStore({ file = ':memory:', schemaPath = DEFAULT_SCHE
     const at = t.createdAt ?? nowIso();
     st.upsertTask.run(
       t.id, t.projectId, t.requirementId ?? null, t.kind ?? null, t.templateId ?? null, t.templateVersion ?? null,
-        t.agentId ?? null, t.executorId ?? null, t.model ?? null, t.title, t.prompt ?? null, t.workdir ?? null,
-        t.createdBy ?? null,
+    t.agentId ?? null, t.executorId ?? null, t.model ?? null, t.title, t.prompt ?? null, t.workdir ?? null,
+    t.workspaceMode ?? null, t.worktreePath ?? null, t.worktreeBranch ?? null, t.executionBackend ?? null,
+    t.createdBy ?? null,
         t.reviewer ?? null, t.reviewState ?? null, t.reviewedAt ?? null, t.reviewNote ?? null,
         t.baseCommit ?? null, t.skillsJson ? JSON.stringify(t.skillsJson) : null,
         t.priority ?? 0, t.state ?? 'draft', at, t.startedAt ?? null, t.finishedAt ?? null,
@@ -1098,9 +1106,11 @@ export function createSqliteStore({ file = ':memory:', schemaPath = DEFAULT_SCHE
       id: row.id, projectId: row.project_id, requirementId: row.requirement_id ?? null,
       kind: row.kind ?? null,
       templateId: row.template_id ?? null, templateVersion: row.template_version ?? null,
-      agentId: row.agent_id ?? null, executorId: row.executor_id ?? null, model: row.model ?? null,
-      title: row.title, prompt: row.prompt ?? null, workdir: row.workdir ?? null,
-      createdBy: row.created_by ?? null,
+    agentId: row.agent_id ?? null, executorId: row.executor_id ?? null, model: row.model ?? null,
+    title: row.title, prompt: row.prompt ?? null, workdir: row.workdir ?? null,
+    workspaceMode: row.workspace_mode ?? null, worktreePath: row.worktree_path ?? null,
+    worktreeBranch: row.worktree_branch ?? null, executionBackend: row.execution_backend ?? null,
+    createdBy: row.created_by ?? null,
       reviewer: row.reviewer ?? null, reviewState: row.review_state ?? null,
       reviewedAt: row.reviewed_at ?? null, reviewNote: row.review_note ?? null,
       baseCommit: row.base_commit ?? null, skillsJson: row.skills_json ? JSON.parse(row.skills_json) : null,

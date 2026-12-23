@@ -10,6 +10,7 @@ export const SERVER_ROOT = path.resolve(HERE, '..');
 export const REPO_ROOT = path.resolve(SERVER_ROOT, '..');
 
 const env = process.env;
+const dataDir = path.resolve(env.RDP_DATA_DIR ?? path.join(SERVER_ROOT, 'data'));
 
 export const config = {
   /** 监听地址：默认只听本机 */
@@ -17,7 +18,10 @@ export const config = {
   port: Number(env.RDP_PORT ?? 8787),
 
   /** 数据目录（SQLite 库 + 上传/附件） */
-  dataDir: path.resolve(env.RDP_DATA_DIR ?? path.join(SERVER_ROOT, 'data')),
+  dataDir,
+
+  /** 任务工作树根目录（AR 编码任务隔离用；默认放在数据目录下，不污染代码仓库） */
+  worktreeRoot: path.resolve(env.RDP_WORKTREE_ROOT ?? path.join(dataDir, 'worktrees')),
 
   /** DSH 执行引擎地址（Web GUI 暴露的 HTTP 入口） */
   dshBaseUrl: env.RDP_DSH_BASE_URL ?? 'http://127.0.0.1:59315',

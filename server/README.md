@@ -158,6 +158,7 @@ GET /api/executors/:id/models
 | `RDP_OPENCODE_BIN` | opencode 真实 exe 路径 |
 | `RDP_CLAUDE_BIN` / `RDP_CODEX_BIN` | 同上的覆盖入口 |
 | `RDP_WORKSPACE_ROOT` | 任务执行的工作目录 |
+| `RDP_WORKTREE_ROOT` | 任务工作树根目录；默认 `<RDP_DATA_DIR>/worktrees` |
 
 ## 知识库 / 技能库
 
@@ -1942,3 +1943,14 @@ AR 讨论页：
 - 前端 AR 需求树的讨论/派活入口按阶段创建或复用对应任务；功能设计与编码任务复用同一讨论作业主界面，分别显示功能设计说明书和代码变更文档；提交与审核弹窗按任务类型分支。
 - 批量 AR 作业按阶段执行：功能设计阶段只写功能设计说明书，功能设计通过后编码阶段只写代码和测试；AR 仍不抽取需求清单。
 - 测试：platform 113、server 207，selfcheck 全部通过；新增 AR 两阶段、审核通过后自动启动编码批次与代码差异报告测试。
+
+### 2026-12-23：AR 编码任务工作树隔离（M0 + M1）
+
+- `task` 新增 `workspace_mode`、`worktree_path`、`worktree_branch`、`execution_backend`，旧库自动补列，旧任务按共享目录兼容。
+- AR 编码任务（`ar-code`）创建时默认 `workspace_mode=worktree`；第一次执行前在 `RDP_WORKTREE_ROOT`（默认 `<dataDir>/worktrees`）创建独立 Git 工作树，分支为 `rdp/<taskId>`，基线取任务 `baseCommit` 或项目 HEAD。
+- 已存在的工作树只校验后复用，不自动 reset/删除；非 Git 项目、无提交仓库或设备不支持时明确降级为共享工作目录，并在任务会话里留下系统提示。
+- `runTaskTurnInner`、`verifyTask`、代码变更采集、`archiveArImplementation`、AR 实现状态计算均改为按任务实际工作树解析；同一 AR 的代码链接可以来自不同任务工作树，按工作树分组校验。
+- AR 编码任务启动时把已审核的《AR 软件实现设计文档》同步到工作树旁边的只读上下文文件并在 prompt 中给出路径，避免长设计文档被 8000 字截断。
+- 任务详情/工作树顶部显示实际工作目录、分支和隔离模式；代码变更审核弹窗显示工作树分支。
+- 新增 `GET /api/tasks/:id/workspace` 返回工作区解析结果；执行层模块位于 `server/lib/execution/`，为后续 Orca 后端留出 `execution_backend` 边界。
+- 测试：platform 113、server 209，selfcheck 全部通过；新增 worktree 隔离、非 Git 降级和 AR 实现状态测试。

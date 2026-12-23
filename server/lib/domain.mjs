@@ -6,7 +6,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { splitMarkdown, parseKnowledgeJson, buildKnowledgePrompt, normalizeTitle } from './knowledge-gen.mjs';
+import { ensureTaskWorkspace as ensureExecutionWorkspace, resolveTaskWorkspace, workspaceInfoForTask } from './execution/workspace.mjs';
 import {
   parseOutputJson, validateOutputs, buildDiscussionDigest, buildOutputExtractPrompt,
   parseStructuredOutputsFromDocs,
@@ -56,9 +58,10 @@ export class DomainError extends Error {
 }
 
 export function createDomain({
-  dbPath, templatesDir, store: injected, executors, workspaceRoot, multica, engine, engineFactory,
+  dbPath, templatesDir, store: injected, executors, workspaceRoot, worktreeRoot, multica, engine, engineFactory,
   executorBins = {}, taskTimeoutMs = 0, turnIdleTimeoutMs = 15 * 60 * 1000,
 } = {}) {
+  const resolvedWorktreeRoot = path.resolve(worktreeRoot ?? path.join(os.tmpdir(), 'rdp-worktrees'));
   // 一轮讨论的上限：0 表示不限制（批量大工程可能跑很久）。项目级可覆盖。
   const turnTimeoutMs = Number(taskTimeoutMs) > 0 ? Number(taskTimeoutMs) : 0;
   // 空闲看门狗：总时长仍不限；连续这么久没有任何输出才判定卡死。0 表示关闭。
@@ -722,7 +725,8 @@ export function createDomain({
    */
   async function taskCodeChangeData(task) {
     const project = store.getProject(task.projectId);
-    if (!project?.workspacePath) {
+    const workspace = resolveTaskCwd(task);
+    if (!workspace) {
       return { ok: false, error: '该项目还没有绑定操作空间，看不到代码变更', files: [], details: [] };
     }
     const req = task.requirementId
@@ -731,7 +735,7 @@ export function createDomain({
     const cats = project.workspaceCategories ?? DEFAULT_CATEGORIES;
     const devDirs = cats.filter((c) => c.key !== 'design').map((c) => c.dir);
     const changes = await collectTaskChanges({
-      root: project.workspacePath, baseCommit: task.baseCommit ?? null,
+      root: workspace, baseCommit: task.baseCommit ?? null,
       startedAt: task.startedAt ?? task.createdAt, devDirs,
     });
     const details = changes.details ?? [];
@@ -739,7 +743,10 @@ export function createDomain({
       ok: true,
       mode: changes.mode,
       note: changes.note,
-      workspace: project.workspacePath,
+      workspace,
+      workspaceMode: task.workspaceMode ?? null,
+      workspaceBranch: task.worktreeBranch ?? null,
+      executionBackend: task.executionBackend ?? 'native',
       baseCommit: task.baseCommit ?? null,
       files: changes.files,
       details,
@@ -835,13 +842,14 @@ export function createDomain({
    */
   async function archiveArImplementation({ task, parent, by } = {}) {
     const project = store.getProject(task.projectId);
-    if (!project?.workspacePath) {
+    const workspace = resolveTaskCwd(task);
+    if (!workspace) {
       throw new DomainError('该项目还没有绑定操作空间，无法归档代码实现', 400);
     }
     const cats = project.workspaceCategories ?? DEFAULT_CATEGORIES;
     const devDirs = cats.filter((c) => !['design'].includes(c.key)).map((c) => c.dir);
     const changes = await collectTaskChanges({
-      root: project.workspacePath, baseCommit: task.baseCommit ?? null,
+      root: workspace, baseCommit: task.baseCommit ?? null,
       startedAt: task.startedAt ?? task.createdAt, devDirs,
     });
     if (changes.files.length) {
@@ -869,10 +877,31 @@ export function createDomain({
     const arHash = arHashOf(req);
     let filesHash = null;
     let missing = 0;
-    if (project?.workspacePath && links.length) {
-      filesHash = await filesHashOf({ root: project.workspacePath, relPaths: links.map((l) => l.relPath) });
+    if (links.length) {
+      const groups = new Map();
       for (const l of links) {
-        if (!fs.existsSync(path.join(project.workspacePath, l.relPath))) missing += 1;
+        let root = project?.workspacePath ?? null;
+        if (l.taskId) {
+          try {
+            const t = store.getTask(l.taskId);
+            const p = t.projectId ? store.getProject(t.projectId) : project;
+            root = resolveTaskWorkspace(t, p) ?? root;
+          } catch { /* 任务已不存在时退回项目工作区 */ }
+        }
+        if (!root) { missing += 1; continue; }
+        if (!fs.existsSync(path.join(root, l.relPath))) missing += 1;
+        if (!groups.has(root)) groups.set(root, []);
+        groups.get(root).push(l.relPath);
+      }
+      if (groups.size === 1) {
+        const [only] = groups.entries();
+        filesHash = await filesHashOf({ root: only[0], relPaths: only[1] });
+      } else if (groups.size > 1) {
+        const parts = [];
+        for (const [root, relPaths] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+          parts.push(`${root}:${await filesHashOf({ root, relPaths })}`);
+        }
+        filesHash = crypto.createHash('sha256').update(parts.join('|'), 'utf8').digest('hex');
       }
     }
     const judged = judgeImplementation({ links, impl: impl ? { ...impl, missingFiles: missing } : null, arHash, filesHash });
@@ -1540,9 +1569,87 @@ export function createDomain({
 
   /** 解析任务实际工作目录：任务自己的 > 项目操作空间 > 全局工作区 */
   function resolveTaskCwd(task) {
-    if (task?.workdir) return task.workdir;
     const project = task?.projectId ? store.getProject(task.projectId) : null;
+    if (task?.worktreePath) return task.worktreePath;
+    const resolved = resolveTaskWorkspace(task, project);
+    if (resolved) return resolved;
     return project?.workspacePath || workspaceRoot;
+  }
+
+  /** 给任务准备工作区（M1：AR 编码任务的独立 Git worktree；其它任务保持共享目录） */
+  async function ensureTaskWorkspace(taskId, { silent = false } = {}) {
+    let task = store.getTask(taskId);
+    const project = task.projectId ? store.getProject(task.projectId) : null;
+    const before = workspaceInfoForTask(task, project);
+    // 只有显式标记 worktree 的新任务才创建工作树；旧任务保持共享目录
+    if (task.workspaceMode !== 'worktree') {
+      return before;
+    }
+    const result = await ensureExecutionWorkspace({ task, project, worktreeRoot: resolvedWorktreeRoot });
+    if (result.mode === 'worktree' && !result.skipped) {
+      const changed = !task.worktreePath || task.worktreePath !== result.path
+        || task.worktreeBranch !== result.branch || (task.baseCommit ?? null) !== (result.baseCommit ?? null);
+      if (changed) {
+        task = store.putTask({
+          ...task,
+          workspaceMode: 'worktree',
+          worktreePath: result.path,
+          worktreeBranch: result.branch,
+          executionBackend: 'native',
+          baseCommit: result.baseCommit ?? task.baseCommit ?? null,
+        });
+      }
+      if (!silent && result.created) {
+        store.addMessage({
+          taskId, role: 'system', author: 'system',
+          content: `已创建任务工作树：${result.branch}（${result.path}）`,
+        });
+      }
+      syncArDesignContext(task);
+      return workspaceInfoForTask(task, project);
+    }
+    if (result.skipped && result.mode === 'shared') {
+      if (task.workspaceMode !== 'shared') {
+        task = store.putTask({
+          ...task,
+          workspaceMode: 'shared',
+          worktreePath: null,
+          worktreeBranch: null,
+          executionBackend: 'native',
+        });
+        if (!silent) {
+          store.addMessage({
+            taskId, role: 'system', author: 'system',
+            content: `当前项目操作空间不是 Git 仓库，编码任务降级为共享工作目录：${result.reason ?? '未绑定 Git 仓库'}`,
+          });
+        }
+      }
+      return workspaceInfoForTask(task, project);
+    }
+    // orca 等未接通的后端：不能悄悄降级成共享目录
+    throw new DomainError(result.reason ?? '任务执行工作区不可用', 400);
+  }
+
+  /** 工作树旁边的只读上下文文件，避免长设计文档只进前 8000 字 */
+  function arDesignContextPath(task) {
+    if (task?.kind !== 'ar-code' || !task.worktreePath) return null;
+    return path.join(path.dirname(task.worktreePath), `${path.basename(task.worktreePath)}.context`, 'ar-software-design.md');
+  }
+
+  function syncArDesignContext(task) {
+    const file = arDesignContextPath(task);
+    if (!file || !task.requirementId) return null;
+    const doc = latestRequirementDocs(task.requirementId).find((d) => d.docType === 'ar-design') ?? null;
+    if (!doc?.content) return null;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, String(doc.content), 'utf8');
+    return file;
+  }
+
+  function taskWorkspaceInfo(taskId) {
+    const task = store.getTask(taskId);
+    const project = task.projectId ? store.getProject(task.projectId) : null;
+    return workspaceInfoForTask(task, project);
   }
 
   function deleteProjectPreview(id) {
@@ -1876,6 +1983,9 @@ ${pb.produceLevel
         : null,
       req?.acceptance ? `该需求的验收标准：${req.acceptance}` : null,
       task.templateId ? `作业模板：${task.templateId}@${task.templateVersion}` : null,
+      task.kind === 'ar-code' && task.worktreePath
+        ? `完整 AR 软件实现设计文档（只读上下文，编码前请先读取）：${arDesignContextPath(task)}`
+        : null,
     ].filter(Boolean).join('\n');
     const past = history.slice(-8).map((m) => `${m.role === 'user' ? '用户' : '助手'}：${m.content}`).join('\n');
     // 已有文档时把正文带上：用户往往要"基于这份文档改某一段"，不给全文智能体就会答偏
@@ -1975,6 +2085,16 @@ ${pb.produceLevel
     // 项目可以单独设超时，没有就用全局默认；批量作业传 ignoreProjectTimeout 保持不限制
     const projectTimeout = Number(store.getProject(task.projectId)?.taskTimeoutMs);
     if (!ignoreProjectTimeout && Number.isFinite(projectTimeout) && projectTimeout > 0) timeoutMs = projectTimeout;
+    // AR 编码任务第一次执行前才准备工作树；非 Git 项目由 ensureTaskWorkspace 降级并记一条系统消息
+    if (task.workspaceMode === 'worktree') {
+      try {
+        await ensureTaskWorkspace(taskId);
+        task = store.getTask(taskId);
+        if (task.kind === 'ar-code') syncArDesignContext(task);
+      } catch (e) {
+        throw new DomainError(`准备工作树失败：${e.message}`, 400);
+      }
+    }
     const text = String(content ?? '').trim();
     if (!text) throw new DomainError('内容不能为空', 400);
     const agent = task.agentId ? store.listAgents().find((a) => a.id === task.agentId) : null;
@@ -3981,7 +4101,7 @@ ${pb.produceLevel
   }
 
   function createTask(input = {}) {
-    let { projectId, title, requirementId, kind, templateId, templateVersion, agentId, executorId, model, prompt, priority, workdir, createdBy } = input;
+    let { projectId, title, requirementId, kind, templateId, templateVersion, agentId, executorId, model, prompt, priority, workdir, createdBy, workspaceMode, executionBackend } = input;
     requirementId = resolveRequirementId(requirementId);
     const req = requirementId ? store.listRequirements().find((r) => r.id === requirementId) : null;
     if (requirementId) {
@@ -4009,6 +4129,14 @@ ${pb.produceLevel
     }
     const id = `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const finalWorkdir = workdir ?? store.getProject(projectId)?.workspacePath ?? null;
+    const finalWorkspaceMode = workspaceMode ?? (taskKind === 'ar-code' ? 'worktree' : 'shared');
+    if (!['shared', 'worktree'].includes(finalWorkspaceMode)) {
+      throw new DomainError('workspaceMode 只支持 shared / worktree', 400);
+    }
+    const finalExecutionBackend = executionBackend ?? 'native';
+    if (!['native', 'orca'].includes(finalExecutionBackend)) {
+      throw new DomainError('executionBackend 只支持 native / orca', 400);
+    }
     return store.putTask({
       id, projectId, title: String(title).trim(), requirementId: requirementId ?? null, kind: taskKind,
       templateId: templateId ?? null, templateVersion: templateVersion ?? null,
@@ -4016,6 +4144,10 @@ ${pb.produceLevel
       // 工作目录默认继承项目操作空间：不再让人手填，填漏也不会跑错地方
       prompt: prompt ?? null,
       workdir: finalWorkdir,
+      workspaceMode: finalWorkspaceMode,
+      worktreePath: null,
+      worktreeBranch: null,
+      executionBackend: finalExecutionBackend,
       baseCommit: taskKind === 'ar-code' ? readGitHead(finalWorkdir) : null,
       createdBy: createdBy ?? null,
       priority: Number(priority ?? 0), state: 'draft',
@@ -4053,7 +4185,7 @@ ${pb.produceLevel
     const task = store.getTask(taskId);
     // 优先级：任务自己的 workdir → 项目操作空间 → （仅在显式给了 checks 时）全局工作区
     const project = store.getProject(task.projectId);
-    const cwd = task.workdir || project?.workspacePath || (checks?.length ? workspaceRoot : null);
+    const cwd = task.worktreePath || task.workdir || project?.workspacePath || (checks?.length ? workspaceRoot : null);
     if (!cwd) throw new DomainError('该任务没有指定工作目录（workdir），无法验证', 400);
     if (!fs.existsSync(cwd)) throw new DomainError(`工作目录不存在：${cwd}`, 400);
 
@@ -4363,7 +4495,8 @@ ${pb.produceLevel
   return {
     store,
     listProjects, createProject, updateProject, deleteProject, deleteProjectPreview,
-    setProjectWorkspace, scanProjectWorkspace, archiveRelease, getReleaseArchive, diffReleaseArchive, resolveTaskCwd, PROJECT_STAGES, PROJECT_STAGE_LABEL,
+    setProjectWorkspace, scanProjectWorkspace, archiveRelease, getReleaseArchive, diffReleaseArchive, resolveTaskCwd,
+    ensureTaskWorkspace, taskWorkspaceInfo, PROJECT_STAGES, PROJECT_STAGE_LABEL,
     PROJECT_ROLES, PROJECT_ROLE_LABEL, isProjectManager, isAdmin,
     listProjectMembers, addProjectMember, removeProjectMember, canAccessProject, assertProjectAccess,
     scopedProjects, scopedRequirements, scopedTasks,

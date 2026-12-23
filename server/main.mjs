@@ -30,6 +30,7 @@ const MIME = {
 
 export function buildServer({ port = config.port, host = config.host, dataDir = config.dataDir } = {}) {
   fs.mkdirSync(dataDir, { recursive: true });
+  const worktreeRoot = process.env.RDP_WORKTREE_ROOT ? config.worktreeRoot : path.join(dataDir, 'worktrees');
   const authDb = openAuthDb(path.join(dataDir, 'auth.db'));
   purify(authDb);
 
@@ -50,6 +51,7 @@ export function buildServer({ port = config.port, host = config.host, dataDir = 
     templatesDir,
     executors,
     workspaceRoot: config.workspaceRoot,
+    worktreeRoot,
     multica,
     executorBins: config.executorBins,
     // 讨论一轮的上限，和引擎共用同一个配置（默认 15 分钟）

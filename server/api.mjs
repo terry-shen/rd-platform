@@ -371,6 +371,9 @@ export function createApi({ domain, authDb, config, dsh }) {
 
   router.get(/^\/api\/tasks\/([^/]+)$/, 'read', async ({ params }) => ok(domain.taskDetail(params[0])));
 
+  router.get(/^\/api\/tasks\/([^/]+)\/workspace$/, 'read', async ({ params }) =>
+    ok(domain.taskWorkspaceInfo(params[0])));
+
   // 补工作目录 / 改标题（平台验证要在 workdir 里跑测试）
   router.patch(/^\/api\/tasks\/([^/]+)$/, 'run.write', async ({ params, body, user }) => {
     const task = domain.updateTask(params[0], body ?? {});

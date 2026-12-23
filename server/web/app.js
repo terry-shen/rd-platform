@@ -2317,6 +2317,7 @@ async function openSubmitReview(taskId) {
              <span class="badge" style="color:var(--red)">-${cc.summary.deletions}</span>
            </div>
            <p class="mono small">工作目录：${esc(cc.workspace)}</p>
+           ${cc.workspaceBranch ? `<p class="mono small">工作树分支：${esc(cc.workspaceBranch)}</p>` : ''}
            ${cc.baseCommit ? `<p class="mono small">基线 commit：${esc(String(cc.baseCommit).slice(0, 10))}</p>` : ''}
            ${cc.note ? `<p class="hint">${esc(cc.note)}</p>` : ''}
            ${fileRows
@@ -3242,7 +3243,12 @@ async function renderConversation() {
         </label>
         <span class="conv-meta">需求：<b class="mono">${esc(state.convReqCode ?? task.requirementId?.split('~').pop() ?? '—')}</b></span>
         <span class="conv-meta">负责人：<b id="conv-hint">${esc(assigneeText)}</b></span>
-        <span class="conv-meta">工作目录：<span class="mono small">${esc(task.workdir ?? '（未设置）')}</span></span>
+        <span class="conv-meta">工作目录：<span class="mono small">${esc(task.worktreePath ?? task.workdir ?? '（未设置）')}</span></span>
+        ${task.worktreePath
+          ? `<span class="conv-meta">工作树：<b class="mono small">${esc(task.worktreeBranch ?? '—')}</b> · 隔离执行</span>`
+          : (task.workspaceMode === 'worktree'
+            ? '<span class="conv-meta">工作树：<b>首次执行时创建</b></span>'
+            : '<span class="conv-meta">工作区：<b>共享目录</b></span>')}
         <span class="conv-meta">默认技能：<b id="conv-agent-skills">${esc(defaultSkillsText)}</b></span>
         <span class="conv-meta">本需求历史：<select id="conv-hist" class="conv-hist-sel"><option value="">加载中…</option></select></span>
       </div>

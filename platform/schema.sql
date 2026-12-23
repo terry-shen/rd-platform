@@ -337,6 +337,10 @@ CREATE TABLE IF NOT EXISTS task (
   title            TEXT NOT NULL,
   prompt           TEXT,
   workdir          TEXT,          -- 任务工作目录（默认取服务器 RDP_WORKSPACE_ROOT）
+  workspace_mode   TEXT,          -- shared / worktree（ar-code 默认 worktree）
+  worktree_path    TEXT,          -- 任务级 Git 工作树路径
+  worktree_branch  TEXT,          -- 任务级分支，如 rdp/<taskId>
+  execution_backend TEXT,         -- native / orca（M1 只有 native）
     created_by       TEXT,          -- 谁派的活（员工只看到自己的作业空间）
     reviewer         TEXT,          -- 审核人（提交审核时指定，可为自己）
     review_state     TEXT,          -- none / pending / approved / rejected

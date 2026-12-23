@@ -149,7 +149,7 @@ export function createEngine({ store, workspaceRoot, bins = {}, executeImpl = ex
 
     const done = executeImpl({
       command,
-      cwd: task.workdir || workspaceRoot,
+      cwd: task.worktreePath || task.workdir || workspaceRoot,
       timeoutMs: timeoutMs ?? defaultTimeoutMs,
       onLog: recordLog,
       onSpawn: (child) => {
